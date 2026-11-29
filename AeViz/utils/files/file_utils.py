@@ -148,7 +148,7 @@ def find_column_changing_line(path_folder: str, file_name: str) -> list:
     return line_change
 
 
-def save_hdf(save_path, dataset_keywords, dataset_values):
+def save_hdf(save_paths, file_name, dataset_keywords, dataset_values):
     """
     Save data in hdf format
     dataset_keywords: list of strings, keywords for the datasets
@@ -171,31 +171,37 @@ def save_hdf(save_path, dataset_keywords, dataset_values):
     assert len(dataset_keywords) == len(dataset_values), (
         "Number of keywords and values do not match"
     )
-    with h5py.File(save_path, "w") as file_out:
-        for key, value in zip(dataset_keywords, dataset_values):
-            if type(value) == dict:
-                group = file_out.create_group(key)
-                for k, v in value.items():
-                    if type(v) == dict:
-                        subgroup = group.create_group(k)
-                        for kk, vv in v.items():
-                            if isinstance(vv, aerray):
-                                save_with_attr(vv, kk, subgroup)
-                            else:
-                                subgroup.create_dataset(
-                                    kk if isinstance(kk, str) else str(kk), data=vv
-                                )
-                    else:
-                        if isinstance(v, aerray):
-                            save_with_attr(v, k, group)
+    if not isinstance(save_paths, list):
+        save_paths = [save_paths]
+    for ss in save_paths:
+        save_path = os.path.join(ss, file_name)
+        if not os.path.exists(ss):
+            continue
+        with h5py.File(save_path, "w") as file_out:
+            for key, value in zip(dataset_keywords, dataset_values):
+                if type(value) == dict:
+                    group = file_out.create_group(key)
+                    for k, v in value.items():
+                        if type(v) == dict:
+                            subgroup = group.create_group(k)
+                            for kk, vv in v.items():
+                                if isinstance(vv, aerray):
+                                    save_with_attr(vv, kk, subgroup)
+                                else:
+                                    subgroup.create_dataset(
+                                        kk if isinstance(kk, str) else str(kk), data=vv
+                                    )
                         else:
-                            group.create_dataset(
-                                k if isinstance(k, str) else str(k), data=v
-                            )
-            elif isinstance(value, aerray):
-                save_with_attr(value, key, file_out)
-            else:
-                file_out.create_dataset(key, data=value)
+                            if isinstance(v, aerray):
+                                save_with_attr(v, k, group)
+                            else:
+                                group.create_dataset(
+                                    k if isinstance(k, str) else str(k), data=v
+                                )
+                elif isinstance(value, aerray):
+                    save_with_attr(value, key, file_out)
+                else:
+                    file_out.create_dataset(key, data=value)
 
 
 def save_merge_dictionary_hdf(
@@ -259,8 +265,18 @@ def save_merge_dictionary_hdf(
                     except Exception as e:
                         print(f"The key in question is {kk}, with {vv}")
                         raise KeyError(e)
-    if check_existence(simulation, os.path.join(save_path, file_name)):
-        old_t, old_dict, _ = load_hdf_to_dictionary(save_path, file_name, keys)
+    if check_existence(
+        simulation,
+        file_name,
+    ):
+        if isinstance(save_path, list):
+            for ss in save_path:
+                if os.path.exists(os.path.join(ss, file_name)):
+                    old_t, old_dict, _ = load_hdf_to_dictionary(ss, file_name, keys)
+                    break
+        else:
+            old_t, old_dict, _ = load_hdf_to_dictionary(save_path, file_name, keys)
+
         nm, lb, lg, cm = old_t.name, old_t.label, old_t.log, old_t.cmap
         time = np.concatenate((old_t, time))
         time.set(name=nm, label=lb, cmap=cm, log=lg, limits=[-0.005, time.value[-1]])
@@ -323,7 +339,7 @@ def save_merge_dictionary_hdf(
     out_keys.extend(list(out_dictionary.keys()))
     out_dict = [time, processed_hdf]
     out_dict.extend(list(out_dictionary.values()))
-    save_hdf(os.path.join(save_path, file_name), out_keys, out_dict)
+    save_hdf(save_path, file_name, out_keys, out_dict)
 
 
 def load_hdf_to_dictionary(
@@ -346,7 +362,14 @@ def load_hdf_to_dictionary(
         aerray containing the time and a dictionary containing two
         dictionaries of aerrays.
     """
-    with h5py.File(os.path.join(path, file_name), "r") as f:
+    if isinstance(path, list):
+        for pp in path:
+            if os.path.exists(os.path.join(path, file_name)):
+                sp = pp
+                break
+    else:
+        sp = path
+    with h5py.File(os.path.join(sp, file_name), "r") as f:
         time = aerray(
             f["time"][:],
             units_from_string(f["time"].attrs["unit"]),
@@ -391,7 +414,14 @@ def load_hdf_to_dictionary(
 def load_dataset(
     path: str, file_name: str, dset_name: str, return_series: bool = True
 ) -> aerray | aeseries:
-    with h5py.File(os.path.join(path, file_name), "r") as f:
+    if isinstance(path, list):
+        for pp in path:
+            if os.path.exists(os.path.join(pp, file_name)):
+                sp = pp
+                break
+    else:
+        sp = path
+    with h5py.File(os.path.join(sp, file_name), "r") as f:
         dset = f[dset_name]
         if len(dset.attrs) > 0:
             att = dset.attrs

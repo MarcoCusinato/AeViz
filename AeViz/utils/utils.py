@@ -32,7 +32,15 @@ def check_existence(simulation, file_name):
     Check if the radius calculation has already been performed or at
     least partially performed.
     """
-    return bool(os.path.exists(os.path.join(simulation.storage_path, file_name)))
+    stor_path = simulation.storage_path
+    if isinstance(stor_path, list):
+        for ss in stor_path:
+            ex = bool(os.path.exists(os.path.join(ss, file_name)))
+            if ex:
+                return True
+        return False
+
+    return bool(os.path.exists(os.path.join(stor_path, file_name)))
 
 
 def time_array(simulation):
@@ -186,13 +194,21 @@ def restart_from(simulation, step_name, files_list):
                 cut_recursively(group[key], index)
 
     for fl in files_list:
-        file_path = os.path.join(simulation.storage_path, fl)
-        if not os.path.exists(file_path):
-            continue
-        with h5py.File(file_path, "a") as data:
-            processed_hdf = [ff.decode("utf-8") for ff in data["processed_hdf"][...]]
-            if step_name not in processed_hdf:
-                data.close()
-                raise ValueError(f"{step_name} has nevere being processed. R u sure?")
-            index_hdf = processed_hdf.index(step_name)
-            cut_recursively(data, index_hdf)
+        stor_path = simulation.storage_path
+        if not isinstance(stor_path, list):
+            stor_path = [stor_path]
+        for ss in stor_path:
+            file_path = os.path.join(ss, fl)
+            if not os.path.exists(file_path):
+                continue
+            with h5py.File(file_path, "a") as data:
+                processed_hdf = [
+                    ff.decode("utf-8") for ff in data["processed_hdf"][...]
+                ]
+                if step_name not in processed_hdf:
+                    data.close()
+                    raise ValueError(
+                        f"{step_name} has nevere being processed. R u sure?"
+                    )
+                index_hdf = processed_hdf.index(step_name)
+                cut_recursively(data, index_hdf)

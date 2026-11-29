@@ -50,6 +50,7 @@ include-package-data = true
 [project.scripts]
 aeviz_run_postprocessing = "AeViz.cli.run_postprocessing:main"
 aeviz_set_checkpoints = "AeViz.cli.set_checkpoints:main"
+aeviz_set_postprocessing_path = "AeViz.cli.set_save_path:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

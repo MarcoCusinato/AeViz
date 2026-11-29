@@ -69,10 +69,18 @@ def main(args=None):
     sim.neglect_new()  ## Probably not needed, here just for legacy reasons.
     if args.tob:
         sim.tob = args.tob
-        np.savetxt(
-            os.path.join(sim.storage_path, "tob.dat"),
-            np.array([args.tob]),
-        )
+        stor_path = sim.storage_path
+        if isinstance(stor_path, list):
+            for ss in stor_path:
+                np.savetxt(
+                    os.path.join(ss, "tob.dat"),
+                    np.array([args.tob]),
+                )
+        else:
+            np.savetxt(
+                os.path.join(stor_path, "tob.dat"),
+                np.array([args.tob]),
+            )
     pptypes = [pp.casefold() for pp in args.postprocessing]
     if "all" in pptypes:
         postprocessing = [

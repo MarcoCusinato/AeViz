@@ -47,27 +47,50 @@ def local_storage_folder(platf):
     return storage_path
 
 
-def simulation_local_storage_folder(platf, folder_name, dim):
+def set_storage_path(where):
+    """
+    Sets the path in which the postprocessing will be saved, 'local'
+    is in the home folder, 'simulation' in the simulation 'folder'
+    """
+    if not isinstance(where, list):
+        where = [where]
+    if len(where) > 2:
+        raise ValueError("Too many values.")
+    where = [ww.casefold() for ww in where]
+    for ww in where:
+        if ww not in ["local", "simulation"]:
+            raise ValueError(f"{ww} not available as save path")
+    with open(
+        os.path.join(local_storage_folder(pltf()), ".utils", "where_to_store.py"), "w"
+    ) as f:
+        f.write(f"storage_fold={where}")
+
+
+def simulation_local_storage_folder(platf, folder_name, dim, sim_path):
     """
     Some calculated quantities need are computationally expensive, therefore
     they need to be stored in a convenient place (home folder in Linux or
     Desktop in Windows).
     """
-    if platf == "Windows":
-        storage_path = os.path.expanduser("~/Desktop/Aenus_simulation_postprocessing")
-    else:
-        storage_path = os.path.expanduser("~/Aenus_simulation_postprocessing")
+    stor_path = local_storage_folder(platf)
+    utils_path = os.path.join(stor_path, ".utils", "where_to_store.py")
+    if not os.path.exists(utils_path):
+        set_storage_path(["local"])
+    sys.path.append(utils_path)
+    from where_to_store import storage_fold
 
-    if dim == 1:
-        dim_folder = "1D"
-    elif dim == 2:
-        dim_folder = "2D"
-    else:
-        dim_folder = "3D"
-    storage_path = os.path.join(storage_path, dim_folder)
-    storage_path = os.path.join(storage_path, folder_name)
-    if not os.path.exists(storage_path):
-        os.mkdir(storage_path)
+    storage_path = []
+    if "local" in storage_fold:
+        stp = os.path.join(stor_path, dim_keys[dim], folder_name)
+        if not os.path.exists(stp):
+            os.mkdir(stp)
+        storage_path.append(stp)
+    if "simulation" in storage_fold:
+        stp = os.path.join(sim_path, "AeViz")
+        if not os.path.exists(stp):
+            os.mkdir(stp)
+        storage_path.append(stp)
+
     return storage_path
 
 
