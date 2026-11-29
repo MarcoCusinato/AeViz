@@ -9,6 +9,7 @@ from AeViz.simulation.simulation import Simulation
 from AeViz.spherical_harmonics.spherical_harmonics import SphericalHarmonics
 from AeViz.units import u
 from AeViz.utils.files.file_utils import load_dataset, save_merge_dictionary_hdf
+from AeViz.utils.files.path_utils import get_postprocessing_checkpoints
 from AeViz.utils.physics.deformability_postprocessing import (
     compute_tidal_love,
     declare_tidal_dictionary,
@@ -61,7 +62,9 @@ from AeViz.utils.physics.spherical_harmonics_postprocessing import (
     create_metadata_spherical_harmonics,
     declare_spherical_harmonics_dicionary,
 )
-from AeViz.utils.utils import check_existence, checkpoints
+from AeViz.utils.utils import check_existence
+
+checkpoints = get_postprocessing_checkpoints()
 
 
 def supernova_postprocessing(
