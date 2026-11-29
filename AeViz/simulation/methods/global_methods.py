@@ -529,7 +529,7 @@ def global_theta_velocity(self, tob_corrected=True, **kwargs):
 @smooth
 @derive
 @subtract_tob
-def global_theta_velocity(self, tob_corrected=True, **kwargs):
+def global_phi_velocity(self, tob_corrected=True, **kwargs):
     if not self._Simulation__vel_data in self._Simulation__loaded_files:
         self._Simulation__loaded_files[self._Simulation__vel_data] = load_file(
             self._Simulation__log_path, self._Simulation__vel_data
