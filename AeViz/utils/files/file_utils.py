@@ -232,9 +232,12 @@ def save_merge_dictionary_hdf(
         name of the file to load and save
     """
     time, out_dictionary, processed_hdf = value_dictionary
+    concatenate = True
+    old_t, old_dict = None, None
     if len(time) == 0:
-        return
-    if len(time) > 1:
+        concatenate = False
+
+    if concatenate:
         time = np.concatenate(time)
         if keys is not None:
             for key in keys:
@@ -276,52 +279,10 @@ def save_merge_dictionary_hdf(
                     break
         else:
             old_t, old_dict, _ = load_hdf_to_dictionary(save_path, file_name, keys)
-
-        nm, lb, lg, cm = old_t.name, old_t.label, old_t.log, old_t.cmap
-        time = np.concatenate((old_t, time))
-        time.set(name=nm, label=lb, cmap=cm, log=lg, limits=[-0.005, time.value[-1]])
-        if keys is not None:
-            for key in keys:
-                for kk in out_dictionary[key]:
-                    try:
-                        nm = old_dict[key][kk].name
-                        lb = old_dict[key][kk].label
-                        lm = old_dict[key][kk].limits
-                        lg = old_dict[key][kk].log
-                        cm = old_dict[key][kk].cmap
-                        out_dictionary[key][kk] = np.concatenate(
-                            (old_dict[key][kk], out_dictionary[key][kk]), axis=-1
-                        )
-                        out_dictionary[key][kk].set(
-                            name=nm, label=lb, limits=lm, log=lg, cmap=cm
-                        )
-                    except Exception as e:
-                        print(
-                            f"Problem in {key}/{kk}, in {file_name}",
-                            out_dictionary[key][kk],
-                        )
-                        raise TypeError(e)
-        else:
-            for kk in out_dictionary:
-                try:
-                    nm = old_dict[kk].name
-                    lb = old_dict[kk].label
-                    lm = old_dict[kk].limits
-                    lg = old_dict[kk].log
-                    cm = old_dict[kk].cmap
-                    out_dictionary[kk] = np.concatenate(
-                        (old_dict[kk], out_dictionary[kk]), axis=-1
-                    )
-                    out_dictionary[kk].set(
-                        name=nm, label=lb, limits=lm, log=lg, cmap=cm
-                    )
-                except Exception as e:
-                    print(
-                        f"Problem in {kk}, in {file_name}",
-                        out_dictionary[key][kk],
-                    )
-                    raise TypeError(e)
-    else:
+    if old_t is None and not concatenate:
+        save_hdf(save_path, file_name, ["processed_hdf"], [processed_hdf])
+        return
+    if old_t is None:
         time.set(
             name="time",
             label=r"$t-t_{\rm b}$",
@@ -335,6 +296,36 @@ def save_merge_dictionary_hdf(
         else:
             for key in out_dictionary:
                 out_dictionary[key].set(**kwargs[key])
+    elif concatenate:
+        time = np.concatenate((old_t, time))
+        if keys is not None:
+            for key in keys:
+                for kk in out_dictionary[key]:
+                    try:
+                        out_dictionary[key][kk] = np.concatenate(
+                            (old_dict[key][kk], out_dictionary[key][kk]), axis=-1
+                        )
+                    except Exception as e:
+                        print(
+                            f"Problem in {key}/{kk}, in {file_name}",
+                            out_dictionary[key][kk],
+                        )
+                        raise TypeError(e)
+        else:
+            for kk in out_dictionary:
+                try:
+                    out_dictionary[kk] = np.concatenate(
+                        (old_dict[kk], out_dictionary[kk]), axis=-1
+                    )
+                except Exception as e:
+                    print(
+                        f"Problem in {kk}, in {file_name}",
+                        out_dictionary[key][kk],
+                    )
+                    raise TypeError(e)
+    else:
+        time = old_t
+        out_dictionary = old_dict
     out_keys = ["time", "processed_hdf"]
     out_keys.extend(list(out_dictionary.keys()))
     out_dict = [time, processed_hdf]
@@ -370,15 +361,19 @@ def load_hdf_to_dictionary(
     else:
         sp = path
     with h5py.File(os.path.join(sp, file_name), "r") as f:
-        time = aerray(
-            f["time"][:],
-            units_from_string(f["time"].attrs["unit"]),
-            f["time"].attrs["name"],
-            f["time"].attrs["label"],
-            f["time"].attrs["cmap"],
-            [f["time"].attrs["lim0"], f["time"].attrs["lim1"]],
-            f["time"].attrs["log"],
-        )
+        processed_hdf = [ff.decode("utf-8") for ff in f["processed_hdf"]]
+        try:
+            time = aerray(
+                f["time"][:],
+                units_from_string(f["time"].attrs["unit"]),
+                f["time"].attrs["name"],
+                f["time"].attrs["label"],
+                f["time"].attrs["cmap"],
+                [f["time"].attrs["lim0"], f["time"].attrs["lim1"]],
+                f["time"].attrs["log"],
+            )
+        except KeyError:
+            return None, None, processed_hdf
         out_dictionary = {key: {} for key in keys} if keys is not None else {}
         if keys is not None:
             for key in keys:
@@ -407,7 +402,6 @@ def load_hdf_to_dictionary(
                     [att["lim0"], att["lim1"]],
                     att["log"],
                 )
-        processed_hdf = [ff.decode("utf-8") for ff in f["processed_hdf"]]
     return time, out_dictionary, processed_hdf
 
 
