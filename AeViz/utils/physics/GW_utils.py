@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import os
 from typing import Literal
 
-import h5py
 import numpy as np
 
 from AeViz.GWs import GWstrain
@@ -15,11 +13,10 @@ from AeViz.units.constants import constants as c
 from AeViz.utils.files.file_utils import (
     create_series,
     load_hdf_to_dictionary,
-    save_hdf,
 )
 from AeViz.utils.files.string_utils import merge_strings
-from AeViz.utils.math_utils import IDL_derivative, gradient
-from AeViz.utils.utils import check_existence, checkpoints, progressBar
+from AeViz.utils.math_utils import IDL_derivative
+from AeViz.utils.utils import check_existence
 
 ## ---------------------------------------------------------------------
 ## GW strain
@@ -539,9 +536,55 @@ def calculate_h(
             simulation, data, simulation.grid.radius.copy(), D, radii
         )
     elif simulation.dim == 3:
-        return Qdot_timeseries(
-            simulation, save_checkpoints, D, THETA, PHI, radii, apply_correction
+        return Qdot_timeseries(simulation, save_checkpoints, D, THETA, PHI, radii)
+
+
+def __get_correction_evolution(simulation, r, radius, amplitude):
+    ## get the correspondig radius
+    if isinstance(r, str):
+        rs = r.split("-")
+        if len(rs) == 1:
+            rr = rs[0]
+            rt = "avg"
+            rc = None
+        elif len(rs) == 2:
+            rr = rs[0]
+            rt = rs[1] if rs[1] in ["avg", "max", "min"] else "avg"
+            rc = rs[1] if rs[1] not in ["avg", "max", "min", "full"] else None
+        elif len(rs) == 3:
+            rr = rs[0]
+            rt = (
+                rs[1]
+                if rs[1] in ["avg", "max", "min"]
+                else rs[2]
+                if rs[2] in ["avg", "max", "min"]
+                else "avg"
+            )
+            rc = (
+                rs[1]
+                if rs[1] not in ["avg", "max", "min", "full"]
+                else rs[2]
+                if rs[2] not in ["avg", "max", "min", "full"]
+                else None
+            )
+        r = (
+            getattr(simulation, rr)(rad=rt)
+            if rc is None
+            else getattr(simulation, rr)(rad=rt, comp=rc)
         )
+        rindex = np.argmax(radius[None, :] >= r.data[:, None], axis=-1)
+        corr = amplitude[rindex, np.arange(amplitude.shape[1])]
+        rindex = radius[:, None] * np.ones(r.data.shape)[None, :] <= r.data[None, :]
+    elif isinstance(r, float):
+        r = r * radius.unit
+        rindex = np.argmax(radius >= r)
+        corr = amplitude[rindex, :]
+    elif isinstance(r, aerray):
+        rindex = np.argmax(radius >= r)
+        corr = amplitude[rindex, :]
+    else:
+        raise TypeError("Option not recognized")
+    return corr, rindex
 
 
 ## 2D methods for computing the hydro strain
@@ -595,7 +638,7 @@ def __calculate_strain_2D(
             "innercore_radius-full",
             "shock_radius-full",
         ]:
-            corr_r1, mask_r1 = __get_2D_correction_evolution(
+            corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii, radius, data["corr"]
             )
             out_strains.extend(
@@ -640,7 +683,7 @@ def __calculate_strain_2D(
                 create_series(time, data["pns_hpleq"], data["shocked_hpleq"])
             )
         else:
-            corr_r1, mask_r1 = __get_2D_correction_evolution(
+            corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii[0], radius, data["corr"]
             )
             out_strains.extend(
@@ -657,7 +700,7 @@ def __calculate_strain_2D(
                     r"$h_{+,\mathrm{eq,r1}}$",
                 )
             )
-            corr_r2, mask_r2 = __get_2D_correction_evolution(
+            corr_r2, mask_r2 = __get_correction_evolution(
                 simulation, radii[1], radius, data["corr"]
             )
             out_strains.extend(
@@ -677,10 +720,10 @@ def __calculate_strain_2D(
     elif len(radii) == 3:
 
         def __get_out_strain(sim, rr, rin, co, tm, cns, dd, add, mt_str):
-            c1, m1 = __get_2D_correction_evolution(
+            c1, m1 = __get_correction_evolution(
                 simulation, rin.replace("full", "avg"), rr, co
             )
-            c2, m2 = __get_2D_correction_evolution(simulation, rr[-1], rr, co)
+            c2, m2 = __get_correction_evolution(simulation, rr[-1], rr, co)
             otstr = __compute_2D_partial_strain(
                 mt_str,
                 tm,
@@ -764,7 +807,7 @@ def __calculate_strain_2D(
                 )
             )
         else:
-            corr_r1, mask_r1 = __get_2D_correction_evolution(
+            corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii[0], radius, data["corr"]
             )
             out_strains.extend(
@@ -781,7 +824,7 @@ def __calculate_strain_2D(
                     r"$h_{+,\mathrm{eq,r1}}$",
                 )
             )
-            corr_r2, mask_r2 = __get_2D_correction_evolution(
+            corr_r2, mask_r2 = __get_correction_evolution(
                 simulation, radii[1], radius, data["corr"]
             )
             out_strains.extend(
@@ -798,7 +841,7 @@ def __calculate_strain_2D(
                     r"$h_{+,\mathrm{eq,r2}}$",
                 )
             )
-            corr_r3, mask_r3 = __get_2D_correction_evolution(
+            corr_r3, mask_r3 = __get_correction_evolution(
                 simulation, radii[2], radius, data["corr"]
             )
             out_strains.extend(
@@ -835,54 +878,6 @@ def __calculate_strain_2D(
     return aeseries(hd_strain, time=T, radius=R), out_strains
 
 
-def __get_2D_correction_evolution(simulation, r, radius, amplitude):
-    ## get the correspondig radius
-    if isinstance(r, str):
-        rs = r.split("-")
-        if len(rs) == 1:
-            rr = rs[0]
-            rt = "avg"
-            rc = None
-        elif len(rs) == 2:
-            rr = rs[0]
-            rt = rs[1] if rs[1] in ["avg", "max", "min"] else "avg"
-            rc = rs[1] if rs[1] not in ["avg", "max", "min", "full"] else None
-        elif len(rs) == 3:
-            rr = rs[0]
-            rt = (
-                rs[1]
-                if rs[1] in ["avg", "max", "min"]
-                else rs[2]
-                if rs[2] in ["avg", "max", "min"]
-                else "avg"
-            )
-            rc = (
-                rs[1]
-                if rs[1] not in ["avg", "max", "min", "full"]
-                else rs[2]
-                if rs[2] not in ["avg", "max", "min", "full"]
-                else None
-            )
-        r = (
-            getattr(simulation, rr)(rad=rt)
-            if rc is None
-            else getattr(simulation, rr)(rad=rt, comp=rc)
-        )
-        rindex = np.argmax(radius[None, :] >= r.data[:, None], axis=-1)
-        corr = amplitude[rindex, np.arange(amplitude.shape[1])]
-        rindex = radius[:, None] * np.ones(r.data.shape)[None, :] <= r.data[None, :]
-    elif isinstance(r, float):
-        r = r * radius.unit
-        rindex = np.argmax(radius >= r)
-        corr = amplitude[rindex, :]
-    elif isinstance(r, aerray):
-        rindex = np.argmax(radius >= r)
-        corr = amplitude[rindex, :]
-    else:
-        raise TypeError("Option not recognized")
-    return corr, rindex
-
-
 def __compute_2D_partial_strain(
     hd_ne220, time, corr1, corr2, mask1, mask2, const, D, Dlab, label
 ):
@@ -907,545 +902,278 @@ def __compute_2D_partial_strain(
         name="partial_strain",
         label=merge_strings(Dlab, label),
         cmap="seismic",
-        limits=[-70 / D.value, 70 / D.value],
+        limits=[-100 / D.value, 100 / D.value],
     )
     return create_series(time, strain)
 
 
 ## 3D
-
-
-def Qdot_timeseries(
-    simulation, save_checkpoints, D, THETA, PHI, radii, apply_correction
+def __compute_partial_corrected_3D_strain(
+    matter_str, Ylm, time, corr1, corr2, mask1, mask2
 ):
-    """
-    Calculates the NE220 from density and velocities for every timestep
-    of a 2D simulation. It also calculates the full, nucleus, convection
-    and outer core contributions to the strain.
-    """
-    if check_existence(simulation, "Qdot.h5"):
-        (
-            time,
-            Qdot_radial,
-            Qdot_corr,
-            Qdot_total,
-            Qdot_inner,
-            Qdot_nucleus,
-            Qdot_outer,
-            processed_hdf,
-        ) = read_Qdot(simulation)
-        if processed_hdf is None:
-            save_hdf(
-                os.path.join(simulation.storage_path, "Qdot.h5"),
-                [
-                    "time",
-                    "Qdot_total",
-                    "Qdot_inner",
-                    "Qdot_nucleus",
-                    "Qdot_outer",
-                    "Qdot_radial",
-                    "Qdot_corr",
-                    "processed",
-                ],
-                [
-                    time,
-                    Qdot_total,
-                    Qdot_inner,
-                    Qdot_nucleus,
-                    Qdot_outer,
-                    Qdot_corr,
-                    Qdot_radial,
-                    simulation.hdf_file_list[: len(time)],
-                ],
-            )
-            (
-                time,
-                Qdot_radial,
-                Qdot_corr,
-                Qdot_total,
-                Qdot_inner,
-                Qdot_nucleus,
-                Qdot_outer,
-                processed_hdf,
-            ) = read_Qdot(simulation)
-        if len(processed_hdf) == 0:
-            start_point = 0
-            processed_hdf = []
-            print("No checkpoint found. Starting from step 0")
-        elif (
-            processed_hdf[-1].decode("utf-8") == simulation.hdf_file_list[-1]
-            or simulation.no_new
-        ):
-            return calculate_strain_3D(
-                simulation,
-                D,
-                THETA,
-                PHI,
-                time,
-                simulation.cell.radius(simulation.ghost),
-                Qdot_radial,
-                Qdot_total,
-                Qdot_inner,
-                Qdot_nucleus,
-                Qdot_outer,
-                Qdot_corr,
-                radii,
-                apply_correction,
-            )
-        else:
-            start_point = len(processed_hdf)
-            processed_hdf = [ff.decode("utf-8") for ff in processed_hdf]
-            print(f"Checkpoint found.Starting from step {start_point}")
-    else:
-        start_point = 0
-        processed_hdf = []
-        print("No checkpoint found. Starting from step 0")
-    checkpoint = checkpoints[simulation.dim]
-    findex = start_point
-    check_index = 0
-    progress_index = 0
-    dV = simulation.cell.dVolume_integration(simulation.ghost)
-    dOmega = simulation.cell.dOmega(simulation.ghost)
-    inner_rad, igcells = simulation.innercore_radius(rad="full")
-    nuc_rad, ngcells = simulation.PNS_nucleus_radius(rad="full")
-
-    inner_rad = inner_rad.data
-    nuc_rad = nuc_rad.data
-
-    grad, harm = get_spherical_harmonics(
-        simulation.cell.radius(simulation.ghost),
-        simulation.cell.theta(simulation.ghost),
-        simulation.cell.phi(simulation.ghost),
-        dOmega,
-    )
-
-    for file in simulation.hdf_file_list[start_point:]:
-        Qtot, Qinner, Qnuc, Qouter, Qradial, Qcorr = calculate_Qdot(
-            simulation,
-            grad,
-            harm,
-            file,
-            dV,
-            inner_rad[..., findex],
-            igcells,
-            nuc_rad[..., findex],
-            ngcells,
-        )
-        try:
-            time = np.concatenate((time, simulation.time(file)))
-            Qdot_radial = np.concatenate((Qdot_radial, Qradial[..., None]), axis=-1)
-            Qdot_total = np.concatenate((Qdot_total, Qtot[..., None]), axis=-1)
-            Qdot_inner = np.concatenate((Qdot_inner, Qinner[..., None]), axis=-1)
-            Qdot_nucleus = np.concatenate((Qdot_nucleus, Qnuc[..., None]), axis=-1)
-            Qdot_outer = np.concatenate((Qdot_outer, Qouter[..., None]), axis=-1)
-            Qdot_corr = np.concatenate((Qdot_corr, Qcorr[..., None]), axis=-1)
-        except Exception as e:
-            print(e)
-            time = simulation.time(file)
-            Qdot_radial = Qradial[..., None]
-            Qdot_total = Qtot[..., None]
-            Qdot_inner = Qinner[..., None]
-            Qdot_nucleus = Qnuc[..., None]
-            Qdot_outer = Qouter[..., None]
-            Qdot_corr = Qcorr[..., None]
-        processed_hdf.append(file)
-
-        if save_checkpoints and check_index == checkpoint:
-            print("Checkpoint reached. Saving...")
-            save_hdf(
-                os.path.join(simulation.storage_path, "Qdot.h5"),
-                [
-                    "time",
-                    "Qdot_total",
-                    "Qdot_inner",
-                    "Qdot_nucleus",
-                    "Qdot_outer",
-                    "Qdot_radial",
-                    "Qdot_corr",
-                    "processed",
-                ],
-                [
-                    time,
-                    Qdot_total,
-                    Qdot_inner,
-                    Qdot_nucleus,
-                    Qdot_outer,
-                    Qdot_radial,
-                    Qdot_corr,
-                    processed_hdf,
-                ],
-            )
-            check_index = 0
-        check_index += 1
-        progress_index += 1
-        findex += 1
-        progressBar(progress_index, len(simulation.hdf_file_list[start_point:]))
-
-    print("Computations done, saving...")
-    save_hdf(
-        os.path.join(simulation.storage_path, "Qdot.h5"),
-        [
-            "time",
-            "Qdot_total",
-            "Qdot_inner",
-            "Qdot_nucleus",
-            "Qdot_outer",
-            "Qdot_radial",
-            "Qdot_corr",
-            "processed",
-        ],
-        [
-            time,
-            Qdot_total,
-            Qdot_inner,
-            Qdot_nucleus,
-            Qdot_outer,
-            Qdot_radial,
-            Qdot_corr,
-            processed_hdf,
-        ],
-    )
-    return calculate_strain_3D(
-        simulation,
-        D,
-        THETA,
-        PHI,
-        time,
-        simulation.cell.radius(simulation.ghost),
-        Qdot_radial,
-        Qdot_total,
-        Qdot_inner,
-        Qdot_nucleus,
-        Qdot_outer,
-        Qdot_corr,
-        radii,
-        apply_correction,
-    )
-
-
-def Qdot_surface_correction(Qcorr, r1_ind, r2_ind):
-    if r1_ind is None:
-        r1 = 0 * Qcorr.unit
-    else:
-        r1 = Qcorr[
-            np.arange(Qcorr.shape[0])[:, None],
-            np.arange(Qcorr.shape[1])[None, :],
-            r1_ind,
-        ]
-        r1 = r1.sum()
-    if r2_ind is None:
-        r2 = 0 * Qcorr.unit
-    else:
-        r2 = Qcorr[
-            np.arange(Qcorr.shape[0])[:, None],
-            np.arange(Qcorr.shape[1])[None, :],
-            r2_ind,
-        ]
-        r2 = r2.sum()
-    return r2 - r1
-
-
-def get_spherical_harmonics(radius, theta, phi, dOmega):
-    """
-    Calculates the gradient of the conjugate spherical harmonics times
-    the radius for l = 2.
-    Returns a list of arrays with dimension (len(phi), lewn(theta),
-    len(radius), 3) containing the gradient of the conjugate spherical
-    harmonics times the radius from m=-2 to m=2.
-    """
-    grd = []
-    hr = []
-    harmonics = SphericalHarmonics()
-    for m in range(-2, 3):
-        Y2m_r = (
-            harmonics.Ylm_conj(m, 2, theta, phi)[..., None] * radius[None, None, :] ** 2
-        )
-        grd.append(gradient(Y2m_r, radius, theta, phi, "spherical"))
-        hr.append(Y2m_r * radius[None, None, :] ** 2 * dOmega[..., None])
-    return grd, hr
-
-
-def calculate_Qdot(
-    simulation, gradY, Ylm, file_name, dV, inner_rad, igcells, nuc_rad, ngcells
-):
-    """
-    Calculates the Qdot for the different regions of the star.
-    dot{Q} = dV ρ ∇(v Y*_2m)
-    """
-    radius = simulation.cell.radius(simulation.ghost)
-    mask_nuc = (
-        radius
-        <= simulation.ghost.remove_ghost_cells_radii(
-            nuc_rad, simulation.dim, **ngcells
-        )[..., None]
-    )
-    mask_inner = (
-        radius
-        <= simulation.ghost.remove_ghost_cells_radii(
-            inner_rad, simulation.dim, **igcells
-        )[..., None]
-        + (20 * u.km)
-    ) & (np.logical_not(mask_nuc))
-    mask_outer = np.logical_not(mask_inner + mask_nuc)
-
-    r_nuc_ind = np.argmax(
-        radius[None, None, :]
-        >= simulation.ghost.remove_ghost_cells_radii(
-            nuc_rad, simulation.dim, **ngcells
-        )[..., None],
-        axis=-1,
-    )
-    r_inner_ind = np.argmax(
-        radius[None, None, :]
-        >= simulation.ghost.remove_ghost_cells_radii(
-            inner_rad, simulation.dim, **ngcells
-        )[..., None]
-        + (2e6 * u.cm),
-        axis=-1,
-    )
-    r_outer_ind = -np.ones(dV.shape[:-1], dtype=int)
-
-    rho = simulation.rho(file_name)
-    v_r = simulation.radial_velocity(file_name)
-    v_t = simulation.theta_velocity(file_name)
-    v_p = simulation.phi_velocity(file_name)
-    rho_vr = rho * v_r
-    rho *= dV
-    Qdot = rho * (
-        v_r * gradY[0][0, ...] + v_t * gradY[0][1, ...] + v_p * gradY[0][2, ...]
-    )
-    Qcorr = Ylm[0] * rho_vr
-    Qdot_tot = Qdot.sum()[..., None]
-    Qdot_inner = (
-        Qdot[mask_inner].sum() - Qdot_surface_correction(Qcorr, None, r_nuc_ind)
-    )[..., None]
-    Qdot_nuc = (
-        Qdot[mask_nuc].sum() - Qdot_surface_correction(Qcorr, r_nuc_ind, r_inner_ind)
-    )[..., None]
-    Qdot_outer = (
-        Qdot[mask_outer].sum()
-        - Qdot_surface_correction(Qcorr, r_inner_ind, r_outer_ind)
-    )[..., None]
-    Qdot_radial = Qdot.sum(axis=(0, 1))[..., None]
-    Qdot_corr = Qcorr.sum(axis=(0, 1))[..., None]
-    for i in range(1, 5):
-        Qdot = rho * (
-            v_r * gradY[i][0, ...] + v_t * gradY[i][1, ...] + v_p * gradY[i][2, ...]
-        )
-        Qcorr = Ylm[i] * rho_vr
-        Qdot_tot = np.concatenate((Qdot_tot, Qdot.sum()[..., None]), axis=-1)
-        Qdot_inner = np.concatenate(
-            (
-                Qdot_inner,
-                (
-                    Qdot[mask_inner].sum()
-                    - Qdot_surface_correction(Qcorr, None, r_nuc_ind)
-                )[..., None],
-            ),
-            axis=-1,
-        )
-        Qdot_nuc = np.concatenate(
-            (
-                Qdot_nuc,
-                (
-                    Qdot[mask_nuc].sum()
-                    - Qdot_surface_correction(Qcorr, r_nuc_ind, r_inner_ind)
-                )[..., None],
-            ),
-            axis=-1,
-        )
-        Qdot_outer = np.concatenate(
-            (
-                Qdot_outer,
-                (
-                    Qdot[mask_outer].sum()
-                    - Qdot_surface_correction(Qcorr, r_inner_ind, r_outer_ind)
-                )[..., None],
-            ),
-            axis=-1,
-        )
-        Qdot_radial = np.concatenate(
-            (Qdot_radial, Qdot.sum(axis=(0, 1))[..., None]), axis=-1
-        )
-        Qdot_corr = np.concatenate(
-            (Qdot_corr, Qdot.sum(axis=(0, 1))[..., None]), axis=-1
-        )
-
-    return Qdot_tot, Qdot_inner, Qdot_nuc, Qdot_outer, Qdot_radial, Qdot_corr
-
-
-def read_Qdot(simulation):
-    """
-    Reads the Qdot and masks from a checkpoint file.
-    """
-    with h5py.File(os.path.join(simulation.storage_path, "Qdot.h5")) as data:
-        if "Qdot_corr" not in data.keys():
-            return 0, 0, 0, 0, 0, 0, 0, []
-        time = data["time"][...] * u.s
-        Qdot_radial = data["Qdot_radial"][...] * u.g * u.cm**2 / u.s
-        Qdot_total = data["Qdot_total"][...] * u.g * u.cm**2 / u.s
-        Qdot_inner = data["Qdot_inner"][...] * u.g * u.cm**2 / u.s
-        Qdot_nucleus = data["Qdot_nucleus"][...] * u.g * u.cm**2 / u.s
-        Qdot_outer = data["Qdot_outer"][...] * u.g * u.cm**2 / u.s
-        Qcorr = data["Qdot_corr"][...] * u.g * u.cm**2 / u.s
-        if "processed" in data.keys():
-            processed_hdf = data["processed"][...]
-        else:
-            processed_hdf = None
-    return (
-        time,
-        Qdot_radial,
-        Qcorr,
-        Qdot_total,
-        Qdot_inner,
-        Qdot_nucleus,
-        Qdot_outer,
-        processed_hdf,
-    )
-
-
-def compute_partial_corrected_Qdotdot(
-    Qdot, Ylm, time, corr1, corr2, mask1, mask2, apply_correction
-):
-    Qdot_og = Qdot.copy()
+    matter_og = matter_str.copy()
     if corr1 is None:
         corr = corr2
     else:
         corr = corr2 - corr1
     if mask1 is not None:
         if isinstance(mask1, np.int64):
-            Qdot_og[:mask1, :] = 0
+            matter_og[:mask1, :] = 0
         else:
-            Qdot_og[mask1] = 0
+            matter_og[mask1] = 0
     if isinstance(mask2, np.int64):
-        Qdot_og[mask2:, :] = 0
+        matter_og[mask2:, :] = 0
     else:
-        Qdot_og[~mask2] = 0
-    if apply_correction:
-        Qdot_og = np.sum(Qdot_og, axis=0) - corr
-    else:
-        Qdot_og = np.sum(Qdot_og, axis=0)
-    return IDL_derivative(time, Qdot_og) * Ylm
+        matter_og[~mask2] = 0
+
+    matter_og = np.sum(matter_og, axis=0) - corr
+    return IDL_derivative(time, matter_og) * Ylm
 
 
-def compute_partial_Qdotdot_3D(
-    simulation,
-    radii,
-    radius,
-    Qdot_radial,
-    Ylm,
-    time,
-    corrections,
-    Qout,
-    apply_correction,
+def __compute_3D_partial_strain(
+    out_strains, simulation, data, time, Ylm, m, radius, radii
 ):
     if len(radii) == 1:
-        if radii[0] == "PNS_nucleus_radius-full":
-            return []
+        if not radii[0] in [
+            "PNS_core_radius-full",
+            "PNS_radius-full",
+            "innercore_radius-full",
+            "shock_radius-full",
+        ]:
+            corr_r1, mask_r1 = __get_correction_evolution(
+                simulation, radii, radius, data["corr"][:, m, :]
+            )
+
+            dd = __compute_partial_corrected_3D_strain(
+                data["matter_strain"][:, m, :], Ylm, time, None, corr_r1, None, mask_r1
+            )
+            nm, lb, lg, cm, lm = (
+                "r1_hpleq",
+                "$h_{\\rm +, eq, r1}$",
+                False,
+                None,
+                [-70, 70],
+            )
         else:
-            corr_r1, mask_r1 = get_correction_evolution(
-                simulation, radii[0], radius, corrections
+            rr = (
+                radii[0]
+                .replace("-full", "")
+                .replace("radius", "")
+                .replace("PNS_core", "core")
+                .lower()
+                + "_hpleq"
             )
-            q0 = compute_partial_corrected_Qdotdot(
-                Qdot_radial, Ylm, time, None, corr_r1, None, mask_r1, apply_correction
-            )
-            if len(Qout) == 0:
-                Qout = [q0]
-            else:
-                Qout[0] += q0
+            dd = data[rr][m, :]
+            nm, lb, lg, cm, lm = dd.name, dd.label, dd.log, dd.cmap, dd.limits
+            dd = IDL_derivative(time, dd) * Ylm
+        if m == 0:
+            dd.set(name=nm, label=lb, limits=lm, log=lg, cmap=cm)
+            out_strains = [dd]
+        else:
+            out_strains[0] += dd
+            out_strains[0].set(name=nm, label=lb, limits=lm, log=lg, cmap=cm)
     elif len(radii) == 2:
-        if radii == ["PNS_nucleus_radius-full", "innercore_radius-full"]:
-            return []
+        to_compute = True
+        if radii == ["PNS_core_radius-full", "PNS_radius-full"]:
+            to_compute = False
+            st1, st2 = "core_hpleq", "pns_env_hpleq"
+        elif radii == ["PNS_core_radius-full", "innercore_radius-full"]:
+            to_compute = False
+            st1, st2 = "core_hpleq", "sonic_env_hpleq"
+        elif radii == ["PNS_radius-full", "innercore_radius-full"]:
+            to_compute = False
+            st1, st2 = "pns_hpleqout_pns_hpleq"
+        elif radii == ["PNS_radius-full", "shock_radius-full"]:
+            to_compute = False
+            st1, st2 = "pns_hpleq", "shocked_hpleq"
+        if not to_compute:
+            dd1 = data[st1][m, :]
+            nm1, lb1, lg1, cm1, lm1 = dd1.name, dd1.label, dd1.log, dd1.cmap, dd1.limits
+            dd1 = IDL_derivative(time, dd1) * Ylm
+            dd2 = data[st2][m, :]
+            nm2, lb2, lg2, cm2, lm2 = dd2.name, dd2.label, dd2.log, dd2.cmap, dd2.limits
+            dd2 = IDL_derivative(time, dd2) * Ylm
         else:
-            corr_r1, mask_r1 = get_correction_evolution(
-                simulation, radii[0], radius, corrections
+            corr_r1, mask_r1 = __get_correction_evolution(
+                simulation, radii[0], radius, data["corr"][:, m, :]
             )
-            q0 = compute_partial_corrected_Qdotdot(
-                Qdot_radial, Ylm, time, None, corr_r1, None, mask_r1, apply_correction
+            dd1 = __compute_partial_corrected_3D_strain(
+                data["matter_strain"][:, m, :], Ylm, time, None, corr_r1, None, mask_r1
             )
-            corr_r2, mask_r2 = get_correction_evolution(
-                simulation, radii[1], radius, corrections
+            nm1, lb1, lg1, cm1, lm1 = (
+                "r1_hpleq",
+                "$h_{\\rm +, eq, r1}$",
+                False,
+                None,
+                [-70, 70],
             )
-            q1 = compute_partial_corrected_Qdotdot(
-                Qdot_radial,
+            corr_r2, mask_r2 = __get_correction_evolution(
+                simulation, radii[1], radius, data["corr"]
+            )
+            dd2 = __compute_partial_corrected_3D_strain(
+                data["matter_strain"][:, m, :],
                 Ylm,
                 time,
                 corr_r1,
                 corr_r2,
                 mask_r1,
                 mask_r2,
-                apply_correction,
             )
-            if len(Qout) == 0:
-                Qout = [q0, q1]
-            else:
-                Qout[0] += q0
-                Qout[1] += q1
+            nm2, lb2, lg2, cm2, lm2 = (
+                "r2_hpleq",
+                "$h_{\\rm +, eq, r2}$",
+                False,
+                None,
+                [-70, 70],
+            )
+        if m == 0:
+            dd1.set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
+            dd2.set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
+            out_strains = [dd1, dd2]
+        else:
+            out_strains[0] += dd1
+            out_strains[0].set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
+            out_strains[1] += dd2
+            out_strains[1].set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
     elif len(radii) == 3:
-        if radii[:2] == ["PNS_nucleus_radius-full", "innercore_radius-full"]:
-            return []
-        else:
-            corr_r1, mask_r1 = get_correction_evolution(
-                simulation, radii[0], radius, corrections
+
+        def __get_out_strain(sim, rr, rin, co, tm, cns, dd, add, mt_str):
+            c1, m1 = __get_correction_evolution(sim, rin, rr, co)
+            c2, m2 = __get_correction_evolution(sim, rr[-1], rr, co)
+            otstr = __compute_partial_corrected_3D_strain()
+            return create_series(tm, otstr)
+
+        to_compute = True
+        if radii[:2] == ["PNS_core_radius-full", "PNS_radius-full"]:
+            to_compute = False
+            st1, st2, st3 = "core_hpleq", "pns_env_hpleq", "PNS_radius-avg"
+        elif radii[:2] == ["PNS_core_radius-full", "innercore_radius-full"]:
+            to_compute = False
+            st1, st2, st3 = "core_hpleq", "sonic_env_hpleq", "PNS_radius-avg"
+        elif radii[:2] == ["PNS_radius-full", "innercore_radius-full"]:
+            to_compute = False
+            st1, st2, st3 = "pns_hpleq", "out_pns_hpleq", "innercore_radius-avg"
+        elif radii[:2] == ["PNS_radius-full", "shock_radius-full"]:
+            to_compute = False
+            st1, st2, st3 = "pns_hpleq", "shocked_hpleq", "shock_radius-avg"
+        if to_compute:
+            corr_r1, mask_r1 = __get_correction_evolution(
+                simulation, radii[0], radius, data["corr"]
             )
-            q0 = compute_partial_corrected_Qdotdot(
-                Qdot_radial, Ylm, time, None, corr_r1, None, mask_r1, apply_correction
+            dd1 = __compute_partial_corrected_3D_strain(
+                data["matter_strain"][:, m, :], Ylm, time, None, corr_r1, None, mask_r1
             )
-            corr_r2, mask_r2 = get_correction_evolution(
-                simulation, radii[1], radius, corrections
+            nm1, lb1, lg1, cm1, lm1 = (
+                "r1_hpleq",
+                "$h_{\\rm +, eq, r1}$",
+                False,
+                None,
+                [-70, 70],
             )
-            q1 = compute_partial_corrected_Qdotdot(
-                Qdot_radial,
+            corr_r2, mask_r2 = __get_correction_evolution(
+                simulation, radii[1], radius, data["corr"]
+            )
+            dd2 = __compute_partial_corrected_3D_strain(
+                data["matter_strain"][:, m, :],
                 Ylm,
                 time,
                 corr_r1,
                 corr_r2,
                 mask_r1,
                 mask_r2,
-                apply_correction,
             )
-            corr_r3, mask_r3 = get_correction_evolution(
-                simulation, radii[2], radius, corrections
+            nm2, lb2, lg2, cm2, lm2 = (
+                "r2_hpleq",
+                "$h_{\\rm +, eq, r2}$",
+                False,
+                None,
+                [-70, 70],
             )
-            q2 = compute_partial_corrected_Qdotdot(
-                Qdot_radial,
+            corr_r3, mask_r3 = __get_correction_evolution(
+                simulation, radii[2], radius, data["corr"]
+            )
+            dd3 = __compute_partial_corrected_3D_strain(
+                data["matter_strain"][:, m, :],
                 Ylm,
                 time,
                 corr_r2,
                 corr_r3,
                 mask_r2,
                 mask_r3,
-                apply_correction,
             )
-            if len(Qout) == 0:
-                Qout = [q0, q1, q2]
-            else:
-                Qout[0] += q0
-                Qout[1] += q1
-                Qout[2] += q2
+            nm3, lb3, lg3, cm3, lm3 = (
+                "r3_hpleq",
+                "$h_{\\rm +, eq, r3}$",
+                False,
+                None,
+                [-70, 70],
+            )
+        else:
+            dd1 = data[st1][m, :]
+            nm1, lb1, lg1, cm1, lm1 = dd1.name, dd1.label, dd1.log, dd1.cmap, dd1.limits
+            dd1 = IDL_derivative(time, dd1) * Ylm
+            dd2 = data[st2][m, :]
+            nm2, lb2, lg2, cm2, lm2 = dd2.name, dd2.label, dd2.log, dd2.cmap, dd2.limits
+            dd2 = IDL_derivative(time, dd2) * Ylm
+        if m == 0:
+            dd1.set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
+            dd2.set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
+            dd2.set(name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3)
+            out_strains = [dd1, dd2, dd3]
+        else:
+            out_strains[0] += dd1
+            out_strains[0].set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
+            out_strains[1] += dd2
+            out_strains[1].set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
+            out_strains[2] += dd3
+            out_strains[2].set(name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3)
+
+
+def __calculate_strain_3D(
+    simulation,
+    data,
+    time,
+    radius,
+    D,
+    radii,
+    THETA,
+    PHI,
+    comp,
+    pol,
+):
+    if D is not None:
+        if not isinstance(D, aerray):
+            D = D * u.cm
+        add_lb = r""
     else:
-        return []
-    return Qout
+        add_lb = r"$\mathcal{D}$"
+        D = 1 * u.dimensionless_unscaled
+    const = np.sqrt(2 / 3) * 8 * np.pi * c.G / (D * c.c**4 * 5)
+    harmonics = SphericalHarmonics()
+    if comp is not None:
+        if "pol" in comp or "polar" in comp:
+            THETA = np.pi / 2 * u.radian
+            PHI = 0 * u.radian
+            comp = "pol"
+        elif "eq" in comp or "equatorial" in comp:
+            THETA = 0 * u.radian
+            PHI = 0 * u.radian
+            comp = "eq"
+        else:
+            raise ValueError(f"Component {comp} not recognised.")
+    else:
+        if not isinstance(PHI, aerray):
+            PHI = PHI * u.radian
+        if not isinstance(THETA, aerray):
+            THETA = THETA * u.radian
+    out_strains = []
+    for m in range(5):
+        Y22m = harmonics.spin_weighted_Ylm(-2, m - 2, 2, THETA, PHI)
+        data["matter_strain"][:, m, :] = (
+            IDL_derivative(time, data["matter_strain"][:, m, :]) * Y22m
+        )
 
-
-def return_3D_strains(time, tot_st, cor_st, inn_st, out_st, oth_st, radii):
-    out = create_series(time, tot_st)
-    if len(radii) == 1:
-        if radii[0] == "PNS_nucleus_radius-full":
-            out.extend(create_series(time, cor_st))
-        else:
-            out.extend(create_series(time, oth_st[0]))
-    elif len(radii) == 2:
-        if radii == ["PNS_nucleus_radius-full", "innercore_radius-full"]:
-            out.extend(create_series(time, cor_st, inn_st))
-        else:
-            out.extend(create_series(time, oth_st)[0])
-    elif len(radii) == 3:
-        if radii[:2] == ["PNS_nucleus_radius-full", "innercore_radius-full"]:
-            out.extend(create_series(time, cor_st, inn_st, out_st))
-        else:
-            out.extend(create_series(time, oth_st)[0])
-    return out
+    T, R = np.meshgrid(time, radius)
 
 
 def calculate_strain_3D(
