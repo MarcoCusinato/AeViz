@@ -496,9 +496,7 @@ def compute_SNR(
 ## ---------------------------------------------------------------------
 
 
-def calculate_h(
-    simulation, D=1, THETA=np.pi / 2, PHI=0, save_checkpoints=True, **kwargs
-):
+def calculate_h(simulation, D=1, THETA=np.pi / 2, PHI=0, comp=None, pol="eq", **kwargs):
     """
     Calculates the h cross and x from postprocessing quantities for
     every timestep of a simulation.
@@ -525,7 +523,7 @@ def calculate_h(
     radii = [r for r in radii if r is not None]
     if not check_existence(simulation, "GWs_postprocessing.h5"):
         raise FileNotFoundError("Please run the 'GWs_postprocessing'.")
-    data = load_hdf_to_dictionary(
+    time, data, _ = load_hdf_to_dictionary(
         simulation.storage_path, "GWs_postprocessing.h5", None
     )
     if simulation.dim == 1:
@@ -533,10 +531,21 @@ def calculate_h(
         return None
     elif simulation.dim == 2:
         return __calculate_strain_2D(
-            simulation, data, simulation.grid.radius.copy(), D, radii
+            simulation, data, time, simulation.grid.radius.copy(), D, radii
         )
     elif simulation.dim == 3:
-        return Qdot_timeseries(simulation, save_checkpoints, D, THETA, PHI, radii)
+        return __calculate_strain_3D(
+            simulation,
+            data,
+            time,
+            simulation.grid.radius.copy(),
+            D,
+            radii,
+            THETA,
+            PHI,
+            comp,
+            pol,
+        )
 
 
 def __get_correction_evolution(simulation, r, radius, amplitude):
@@ -593,6 +602,7 @@ def __get_correction_evolution(simulation, r, radius, amplitude):
 def __calculate_strain_2D(
     simulation,
     data,
+    time,
     radius,
     D,
     radii,
@@ -611,7 +621,6 @@ def __calculate_strain_2D(
     else:
         add_lb = r"$\mathcal{D}$"
         D = 1 * u.dimensionless_unscaled
-    time = data["time"]
     for key in data:
         if key in ["processed_hdf", "time", "corr", "matter_strain"]:
             continue
@@ -1037,10 +1046,12 @@ def __compute_3D_partial_strain(
             out_strains[1].set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
     elif len(radii) == 3:
 
-        def __get_out_strain(sim, rr, rin, co, tm, cns, dd, add, mt_str):
+        def __get_out_strain(sim, rr, rin, co, tm, yl, mt_str):
             c1, m1 = __get_correction_evolution(sim, rin, rr, co)
             c2, m2 = __get_correction_evolution(sim, rr[-1], rr, co)
-            otstr = __compute_partial_corrected_3D_strain()
+            otstr = __compute_partial_corrected_3D_strain(
+                mt_str, yl, tm, c1, m1, c2, m2
+            )
             return create_series(tm, otstr)
 
         to_compute = True
@@ -1071,7 +1082,7 @@ def __compute_3D_partial_strain(
                 [-70, 70],
             )
             corr_r2, mask_r2 = __get_correction_evolution(
-                simulation, radii[1], radius, data["corr"]
+                simulation, radii[1], radius, data["corr"][:, m, :]
             )
             dd2 = __compute_partial_corrected_3D_strain(
                 data["matter_strain"][:, m, :],
@@ -1090,7 +1101,7 @@ def __compute_3D_partial_strain(
                 [-70, 70],
             )
             corr_r3, mask_r3 = __get_correction_evolution(
-                simulation, radii[2], radius, data["corr"]
+                simulation, radii[2], radius, data["corr"][:, m, :]
             )
             dd3 = __compute_partial_corrected_3D_strain(
                 data["matter_strain"][:, m, :],
@@ -1115,10 +1126,26 @@ def __compute_3D_partial_strain(
             dd2 = data[st2][m, :]
             nm2, lb2, lg2, cm2, lm2 = dd2.name, dd2.label, dd2.log, dd2.cmap, dd2.limits
             dd2 = IDL_derivative(time, dd2) * Ylm
+            nm3, lb3, lg3, cm3, lm3 = (
+                "out_strain_hpleq",
+                r"$h_{\rm +, eq, out}$",
+                False,
+                None,
+                [-100, 100],
+            )
+            dd3 = __get_out_strain(
+                simulation,
+                radius,
+                st3,
+                data["corr"][:, m, :],
+                time,
+                Ylm,
+                data["matter_strain"][:, m, :],
+            )
         if m == 0:
             dd1.set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
             dd2.set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
-            dd2.set(name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3)
+            dd3.set(name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3)
             out_strains = [dd1, dd2, dd3]
         else:
             out_strains[0] += dd1
@@ -1127,6 +1154,7 @@ def __compute_3D_partial_strain(
             out_strains[1].set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
             out_strains[2] += dd3
             out_strains[2].set(name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3)
+    return out_strains
 
 
 def __calculate_strain_3D(
@@ -1148,7 +1176,9 @@ def __calculate_strain_3D(
     else:
         add_lb = r"$\mathcal{D}$"
         D = 1 * u.dimensionless_unscaled
-    const = np.sqrt(2 / 3) * 8 * np.pi * c.G / (D * c.c**4 * 5)
+    const = (
+        np.sqrt(2 / 3) * 8 * np.pi * c.G / (D * c.c**4 * 5) / u.s
+    )  ## the last u.s accounts  for the derivative that is missed on the in place swapping
     harmonics = SphericalHarmonics()
     if comp is not None:
         if "pol" in comp or "polar" in comp:
@@ -1166,341 +1196,64 @@ def __calculate_strain_3D(
             PHI = PHI * u.radian
         if not isinstance(THETA, aerray):
             THETA = THETA * u.radian
+        comp = f"{THETA.to(u.deg).value:.0f}$^\\circ${PHI.to(u.deg).value:.0f}$^\\circ$"
     out_strains = []
     for m in range(5):
         Y22m = harmonics.spin_weighted_Ylm(-2, m - 2, 2, THETA, PHI)
+        out_strains = __compute_3D_partial_strain(
+            out_strains, simulation, data, time, Y22m, m, radius, radii
+        )
         data["matter_strain"][:, m, :] = (
             IDL_derivative(time, data["matter_strain"][:, m, :]) * Y22m
         )
-
-    T, R = np.meshgrid(time, radius)
-
-
-def calculate_strain_3D(
-    simulation,
-    D,
-    THETA,
-    PHI,
-    time,
-    radius,
-    Qdot_radial,
-    Qdot_total,
-    Qdot_inner,
-    Qdot_nucleus,
-    Qdot_outer,
-    corrections,
-    radii,
-    apply_correction,
-):
-    if D is not None:
-        if not isinstance(D, aerray):
-            D = D * u.cm
-        const /= D
-        add_lb = r""
-    else:
-        add_lb = r"$\mathcal{D}$"
-        D = 1 * u.dimensionless_unscaled
-    harmonics = SphericalHarmonics()
-    partialQ = []
-    for m in range(5):
-        Y22m = harmonics.spin_weighted_Ylm(-2, m - 2, 2, THETA, PHI)
-        partialQ = compute_partial_Qdotdot_3D(
-            simulation,
-            radii,
-            radius,
-            Qdot_radial[:, m, :],
-            Y22m,
-            time,
-            corrections[:, m, :],
-            partialQ,
-            apply_correction,
-        )
-        Qdot_radial[:, m, :] = IDL_derivative(time, Qdot_radial[:, m, :]) * Y22m
-        Qdot_total[m, :] = IDL_derivative(time, Qdot_total[m, :]) * Y22m
-        Qdot_inner[m, :] = IDL_derivative(time, Qdot_inner[m, :]) * Y22m
-        Qdot_nucleus[m, :] = IDL_derivative(time, Qdot_nucleus[m, :]) * Y22m
-        Qdot_outer[m, :] = IDL_derivative(time, Qdot_outer[m, :]) * Y22m
-    const = (
-        np.sqrt(2 / 3) * 8 * np.pi * c.G / (D * c.c**4 * 5) / u.s
-    )  ## last u.s accounts for the derivative
-    Qdot_radial = const * Qdot_radial.sum(axis=1)
-    Qdot_total = const * Qdot_total.sum(axis=0)
-    Qdot_inner = const * Qdot_inner.sum(axis=0)
-    Qdot_nucleus = const * Qdot_nucleus.sum(axis=0)
-    Qdot_outer = const * Qdot_outer.sum(axis=0)
-    partialQ = [const * pQ for pQ in partialQ]
-    time.set(
-        name="time", label=r"$t-t_\mathrm{b}$", cmap=None, limits=[-0.005, time[-1]]
+    nm, lb, cm, lm, lg = (
+        data["matter_strain"].name,
+        data["matter_strain"].label,
+        data["matter_strain"].cmap,
+        data["matter_strain"].limits,
+        data["matter_strain"].log,
     )
-    ## Compute the polarizations
-    hplus_radial = Qdot_radial.real
-    hcross_radial = -Qdot_radial.imag
-    hplus_tot = Qdot_total.real
-    hcross_tot = -Qdot_total.imag
-    hplus_nuc = Qdot_nucleus.real
-    hcross_nuc = -Qdot_nucleus.imag
-    hplus_inn = Qdot_inner.real
-    hcross_inn = -Qdot_inner.imag
-    hcross_out = -Qdot_outer.imag
-    hplus_out = Qdot_outer.real
-    partialQ_plus = [pQ.real for pQ in partialQ]
-    partialQ_cross = [-pQ.imag for pQ in partialQ]
+    data["matter_strain"] = np.sum(data["matter_strain"], axis=1) * const
+    nm = nm.replace("eq", comp)
+    lb = lb.replace("eq", comp)
+    lm = [lm[0] / D.value, lm[1] / D.value]
+    if "plus" in pol or "+" in pol:
+        data["matter_strain"] = data["matter_strain"].real
+        for i in range(len(out_strains)):
+            nmp, lbp, cmp, lmp, lgp = (
+                out_strains[i].name,
+                out_strains[i].label,
+                out_strains[i].cmap,
+                out_strains[i].limits,
+                out_strains[i].log,
+            )
+            nmp = nmp.replace("eq", comp)
+            lbp = lbp.replace("eq", comp)
+            lmp = [lmp[0] / D.value, lmp[1] / D.value]
+            out_strains[i] = out_strains[i].real * const
+            out_strains[i].set(name=nmp, label=lbp, log=lgp, limits=lmp, cmap=cmp)
+            out_strains[i] = create_series(time, out_strains[i])
 
-    ## Set the labels
-    if np.isclose(THETA, np.pi, 0.05):
-        hplus_radial.set(
-            name="hpuls_radial_pol",
-            label=merge_strings(add_lb, r"$h_\mathrm{+,pol}(r)$"),
-            cmap="seismic",
-            limits=[-3 / D.value, 3 / D.value],
-        )
-        hcross_radial.set(
-            name="hcross_radial_pol",
-            label=merge_strings(add_lb, r"$h_\mathrm{\times,pol}(r)$"),
-            cmap="seismic",
-            limits=[-3 / D.value, 3 / D.value],
-        )
-        hplus_tot.set(
-            name="tot_hplus_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{pol,tot}}$"),
-        )
-        hcross_tot.set(
-            name="tot_hcross_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{pol,tot}}$"),
-        )
-        hplus_nuc.set(
-            name="nuc_hplus_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{pol,core}}$"),
-        )
-        hcross_nuc.set(
-            name="nuc_hcross_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{pol,core}}$"),
-        )
-        hplus_inn.set(
-            name="inn_hplus_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{pol,conv}}$"),
-        )
-        hcross_inn.set(
-            name="inn_hcross_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{pol,conv}}$"),
-        )
-        hplus_out.set(
-            name="out_hcross_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{pol,out}}$"),
-        )
-        hcross_out.set(
-            name="out_hcross_pol",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{pol,out}}$"),
-        )
-        [
-            pQ.set(
-                name=f"r{i}_hplus_pol",
-                cmap="seismic",
-                limits=[-70 / D.value, 70 / D.value],
-                label=merge_strings(
-                    add_lb, r"$h_{+,\mathrm{pol,r$", f"$_{i}$", r"$}}$"
-                ),
+    elif "x" in pol or "cross" in pol:
+        data["matter_strain"] = -data["matter_strain"].imag
+        nm = nm.replace("hpl", "hcr")
+        lb = lb.replace("+,", "\times,")
+        for i in range(len(out_strains)):
+            nmp, lbp, cmp, lmp, lgp = (
+                out_strains[i].name,
+                out_strains[i].label,
+                out_strains[i].cmap,
+                out_strains[i].limits,
+                out_strains[i].log,
             )
-            for i, pQ in enumerate(partialQ_plus)
-        ]
-        [
-            pQ.set(
-                name=f"r{i}_hcross_pol",
-                cmap="seismic",
-                limits=[-70 / D.value, 70 / D.value],
-                label=merge_strings(
-                    add_lb, r"$h_{\times,\mathrm{pol,r$", f"$_{i}$", r"$}}$"
-                ),
-            )
-            for i, pQ in enumerate(partialQ_cross)
-        ]
-    elif np.isclose(THETA, np.pi / 2, 0.05):
-        hplus_radial.set(
-            name="hpuls_radial_eq",
-            label=merge_strings(add_lb, r"$h_\mathrm{+,eq}(r)$"),
-            cmap="seismic",
-            limits=[-3 / D.value, 3 / D.value],
-        )
-        hcross_radial.set(
-            name="hcross_radial_eq",
-            label=merge_strings(add_lb, r"$h_\mathrm{\times,eq}(r)$"),
-            cmap="seismic",
-            limits=[-3 / D.value, 3 / D.value],
-        )
-        hplus_tot.set(
-            name="tot_hplus_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{eq,tot}}$"),
-        )
-        hcross_tot.set(
-            name="tot_hcross_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{eq,tot}}$"),
-        )
-        hplus_nuc.set(
-            name="nuc_hplus_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{eq,core}}$"),
-        )
-        hcross_nuc.set(
-            name="nuc_hcross_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{eq,core}}$"),
-        )
-        hplus_inn.set(
-            name="inn_hplus_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{eq,conv}}$"),
-        )
-        hcross_inn.set(
-            name="inn_hcross_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{eq,conv}}$"),
-        )
-        hplus_out.set(
-            name="out_hcross_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{eq,out}}$"),
-        )
-        hcross_out.set(
-            name="out_hcross_eq",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{eq,out}}$"),
-        )
-        [
-            pQ.set(
-                name=f"r{i}_hplus_eq",
-                cmap="seismic",
-                limits=[-70 / D.value, 70 / D.value],
-                label=merge_strings(add_lb, r"$h_{+,\mathrm{eq,r$", f"$_{i}$", r"$}}$"),
-            )
-            for i, pQ in enumerate(partialQ_plus)
-        ]
-        [
-            pQ.set(
-                name=f"r{i}_hcross_eq",
-                cmap="seismic",
-                limits=[-70 / D.value, 70 / D.value],
-                label=merge_strings(
-                    add_lb, r"$h_{\times,\mathrm{eq,r$", f"$_{i}$", r"$}}$"
-                ),
-            )
-            for i, pQ in enumerate(partialQ_cross)
-        ]
+            nmp = nmp.replace("eq", comp).replace("hpl", "hcr")
+            lbp = lbp.replace("eq", comp).replace("+,", "\times,")
+            lmp = [lmp[0] / D.value, lmp[1] / D.value]
+            out_strains[i] = -out_strains[i].imag * const
+            out_strains[i].set(name=nmp, label=lbp, log=lgp, limits=lmp, cmap=cmp)
+            out_strains[i] = create_series(time, out_strains[i])
     else:
-        hplus_radial.set(
-            name="hpuls_radial",
-            label=merge_strings(add_lb, r"$h_\mathrm{+}(r)$"),
-            cmap="seismic",
-            limits=[-3 / D.value, 3 / D.value],
-        )
-        hcross_radial.set(
-            name="hcross_radial",
-            label=merge_strings(add_lb, r"$h_\mathrm{\times}(r)$"),
-            cmap="seismic",
-            limits=[-3 / D.value, 3 / D.value],
-        )
-        hplus_tot.set(
-            name="tot_hplus",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{tot}}$"),
-        )
-        hcross_tot.set(
-            name="tot_hcross",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{tot}}$"),
-        )
-        hplus_nuc.set(
-            name="nuc_hplus",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{core}}$"),
-        )
-        hcross_nuc.set(
-            name="nuc_hcross",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{core}}$"),
-        )
-        hplus_inn.set(
-            name="inn_hplus",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{conv}}$"),
-        )
-        hcross_inn.set(
-            name="inn_hcross",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{conv}}$"),
-        )
-        hplus_out.set(
-            name="out_hcross",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{+,\mathrm{out}}$"),
-        )
-        hcross_out.set(
-            name="out_hcross",
-            cmap="seismic",
-            limits=[-70 / D.value, 70 / D.value],
-            label=merge_strings(add_lb, r"$h_{\times,\mathrm{out}}$"),
-        )
-        [
-            pQ.set(
-                name=f"r{i}_hplus",
-                cmap="seismic",
-                limits=[-70 / D.value, 70 / D.value],
-                label=merge_strings(add_lb, r"$h_{+,\mathrm{r$", f"$_{i}$", r"$}}$"),
-            )
-            for i, pQ in enumerate(partialQ_plus)
-        ]
-        [
-            pQ.set(
-                name=f"r{i}_hcross",
-                cmap="seismic",
-                limits=[-70 / D.value, 70 / D.value],
-                label=merge_strings(
-                    add_lb, r"$h_{\times,\mathrm{r$", f"$_{i}$", r"$}}$"
-                ),
-            )
-            for i, pQ in enumerate(partialQ_cross)
-        ]
-
+        raise TypeError(f"poarization {pol} not recognized.")
+    data["matter_strain"].set(name=nm, label=lb, log=lg, limits=lm, cmap=cm)
     T, R = np.meshgrid(time, radius)
-    return (
-        aeseries(data=hplus_radial, time=T.copy(), radius=R.copy()),
-        return_3D_strains(
-            time, hplus_tot, hplus_nuc, hplus_inn, hplus_out, partialQ_plus, radii
-        ),
-        aeseries(data=hcross_radial, time=T.copy(), radius=R.copy()),
-        return_3D_strains(
-            time, hcross_tot, hcross_nuc, hcross_inn, hcross_out, partialQ_cross, radii
-        ),
-    )
+    return aeseries(data["matter_strain"], time=T, radius=R), out_strains
