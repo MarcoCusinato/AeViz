@@ -17,7 +17,7 @@ class PNSData:
                     self.__path = pp
                     break
         else:
-            if os.path.join(path, self.__fname):
+            if os.path.exists(os.path.join(path, self.__fname)):
                 self.__full_path = os.path.join(path, self.__fname)
                 self.__path = path
         if not hasattr(self, "__full_path"):
