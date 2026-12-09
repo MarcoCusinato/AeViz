@@ -22,7 +22,7 @@ class InnerCoreData:
                 self.__path = path
         if not hasattr(self, "__full_path"):
             raise ValueError(
-                "PNS postprocessing does not exist, please run the 'Supernova postprocessing'."
+                "Innercore postprocessing does not exist, please run the 'Supernova postprocessing'."
             )
         self.tob = tob
         self.__dim = dim
@@ -105,7 +105,7 @@ class InnerCoreData:
     @sum_tob
     def kinetick_energy(
         self,
-        comp: Literal["r", "theta", "phi", "rotational", "residual"] = "poloidal",
+        comp: Literal["r", "theta", "phi", "rotational", "residual"] = "r",
         **kwargs,
     ):
         if comp == "r":

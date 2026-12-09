@@ -287,6 +287,9 @@ class ShockData:
             return load_dataset(self.__path, self.__fname, "/local/r", True)
         raise ValueError("Component not available")
 
+    @smooth
+    @derive
+    @sum_tob
     def asymmetry(self, comp: Literal["mass", "momentum"] = "mass", **kwargs):
         if comp == "mass":
             return load_dataset(self.__path, self.__fname, "/global/alpha_ej", True)
@@ -294,6 +297,9 @@ class ShockData:
             return load_dataset(self.__path, self.__fname, "/global/alpha_mom", True)
         raise ValueError("Component not available.")
 
+    @smooth
+    @derive
+    @sum_tob
     def ejecta_ye_tails(self, comp: Literal["high", "low"] = "low", **kwargs):
         if comp == "high":
             return load_dataset(self.__path, self.__fname, "/global/ej_ye_055", True)
@@ -301,6 +307,9 @@ class ShockData:
             return load_dataset(self.__path, self.__fname, "/global/ej_ye_045", True)
         raise ValueError("Component not available.")
 
+    @smooth
+    @derive
+    @sum_tob
     def ejecta_ye_tails_centroid(self, comp: Literal["high", "low"] = "low", **kwargs):
         if comp == "high":
             return load_dataset(self.__path, self.__fname, "/global/ej_rye_055", True)

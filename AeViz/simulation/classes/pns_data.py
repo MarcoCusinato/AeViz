@@ -105,7 +105,7 @@ class PNSData:
     @sum_tob
     def kinetick_energy(
         self,
-        comp: Literal["r", "theta", "phi", "rotational", "residual"] = "poloidal",
+        comp: Literal["r", "theta", "phi", "rotational", "residual"] = "r",
         **kwargs,
     ):
         if comp == "r":
