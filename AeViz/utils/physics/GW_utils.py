@@ -18,6 +18,78 @@ from AeViz.utils.files.string_utils import merge_strings
 from AeViz.utils.math_utils import IDL_derivative
 from AeViz.utils.utils import check_existence
 
+gws_modes_coeff = {
+    "2f_torres": {
+        "a": 0,
+        "b": 1.41e5,
+        "c": -4.23e6,
+        "d": 0,
+        "mexp": 0.5,
+        "rexp": 3 / 2,
+        "nm": "2f",
+        "lb": r"$^2f$",
+    },
+    "2p1_torres": {
+        "a": 0,
+        "b": 2.205e5,
+        "c": 4.63e6,
+        "d": 0,
+        "mexp": 0.5,
+        "rexp": 3 / 2,
+        "nm": "2p1",
+        "lb": r"$^2p_1$",
+    },
+    "2p2_torres": {
+        "a": 0,
+        "b": 4.02e5,
+        "c": 7.4e6,
+        "d": 0,
+        "mexp": 0.5,
+        "rexp": 3 / 2,
+        "nm": "2p2",
+        "lb": r"$^2p_2$",
+    },
+    "2p3_torres": {
+        "a": 0,
+        "b": 6.21e5,
+        "c": -1.9e6,
+        "d": 0,
+        "mexp": 0.5,
+        "rexp": 3 / 2,
+        "nm": "2p3",
+        "lb": r"$^2p_3$",
+    },
+    "2g1_torres": {
+        "a": 0,
+        "b": 8.67e5,
+        "c": -51.9e6,
+        "d": 0,
+        "mexp": 1,
+        "rexp": 2,
+        "nm": "2g1",
+        "lb": r"$^2g_1$",
+    },
+    "2g2_torres": {
+        "a": 0,
+        "b": 5.88e5,
+        "c": -86.2e6,
+        "d": 4.67e10,
+        "mexp": 1,
+        "rexp": 2,
+        "nm": "2g2",
+        "lb": r"$^2g_2$",
+    },
+    "2g3_torres": {
+        "a": 905,
+        "b": -79.9,
+        "c": -11000,
+        "d": 0,
+        "mexp": 0.5,
+        "rexp": 3 / 2,
+        "nm": "2g3",
+        "lb": r"$^2g_3$",
+    },
+}
 ## ---------------------------------------------------------------------
 ## GW strain
 ## ---------------------------------------------------------------------
@@ -259,152 +331,6 @@ def match_remap(GWs: np.ndarray, index: int) -> np.ndarray:
         )
         GWs[index:, igws] += diff
     return GWs
-
-
-def universal_modes_relation(
-    PNS_mass,
-    PNS_radius,
-    mode: Literal[
-        "2f_torres",
-        "2p1_torres",
-        "2p2_torres",
-        "2p3_torres",
-        "2g1_torres",
-        "2g2_torres",
-        "2g3_torres",
-    ],
-    rhoC=None,
-    pC=None,
-):
-    """
-    Universal relations coming from:
-        Torres-Forné+18 https://arxiv.org/pdf/1902.10048
-        Sotani+21
-    """
-    modes = {
-        "2f_torres": {
-            "a": 0,
-            "b": 1.41e5,
-            "c": -4.23e6,
-            "d": 0,
-            "mexp": 0.5,
-            "rexp": 3 / 2,
-            "nm": "2f",
-            "lb": r"$^2f$",
-        },
-        "2p1_torres": {
-            "a": 0,
-            "b": 2.205e5,
-            "c": 4.63e6,
-            "d": 0,
-            "mexp": 0.5,
-            "rexp": 3 / 2,
-            "nm": "2p1",
-            "lb": r"$^2p_1$",
-        },
-        "2p2_torres": {
-            "a": 0,
-            "b": 4.02e5,
-            "c": 7.4e6,
-            "d": 0,
-            "mexp": 0.5,
-            "rexp": 3 / 2,
-            "nm": "2p2",
-            "lb": r"$^2p_2$",
-        },
-        "2p3_torres": {
-            "a": 0,
-            "b": 6.21e5,
-            "c": -1.9e6,
-            "d": 0,
-            "mexp": 0.5,
-            "rexp": 3 / 2,
-            "nm": "2p3",
-            "lb": r"$^2p_3$",
-        },
-        "2g1_torres": {
-            "a": 0,
-            "b": 8.67e5,
-            "c": -51.9e6,
-            "d": 0,
-            "mexp": 1,
-            "rexp": 2,
-            "nm": "2g1",
-            "lb": r"$^2g_1$",
-        },
-        "2g2_torres": {
-            "a": 0,
-            "b": 5.88e5,
-            "c": -86.2e6,
-            "d": 4.67e10,
-            "mexp": 1,
-            "rexp": 2,
-            "nm": "2g2",
-            "lb": r"$^2g_2$",
-        },
-        "2g3_torres": {
-            "a": 905,
-            "b": -79.9,
-            "c": -11000,
-            "d": 0,
-            "mexp": 0.5,
-            "rexp": 3 / 2,
-            "nm": "2g3",
-            "lb": r"$^2g_3$",
-        },
-    }
-    md = modes[mode]
-    x = (
-        PNS_mass.data.to(u.Msun).value ** md["mexp"]
-        / PNS_radius.data.to(u.km).value ** md["rexp"]
-    )
-    if mode == "2g3_torres":
-        x = x * pC.data[0, :].value / rhoC.data[0, :].value ** 2.5
-    val = md["a"] + md["b"] * x + md["c"] * x**2 + md["d"] * x**3
-    frequency = aerray(
-        val, u.Hz, md["nm"], md["lb"], None, [val.min(), val.max()], False
-    )
-    return aeseries(frequency, time=PNS_mass.time.copy())
-
-
-## ---------------------------------------------------------------------
-## GW spectrogram
-## ---------------------------------------------------------------------
-
-
-def GWs_spectrogram(
-    sim_dim: int, GWs: list[GWstrain], window_size: aerray, scale_to: str, **kwargs
-) -> aeseries | list[aeseries]:
-    """
-    Computes the spectrograms of the GW strain
-
-    Parameters
-    ----------
-    sim_dim : int
-        dimension of the simulation
-    GWs : list[GWstrain]
-        GW strains for the line of sights and polarisations
-    window_size : aerray
-        windon lenght used to perform the STFT
-    scale_to : str
-        computation of the STFT scaled to magnitud or psd
-
-    Returns
-    -------
-    aeseries | list[aeseries]
-        list or single aeseries containing the frequency, time and
-        modulo of the STFT.
-    """
-    assert sim_dim in [1, 2, 3], "Simulation MUST be 1, 2 or 3D."
-    if sim_dim == 1:
-        print("And also no spectrogram for you :'(\nごめんなさい")
-        return None
-    elif sim_dim == 2:
-        return GWs.stft(window_size=window_size, scale_to=scale_to, **kwargs)
-    else:
-        return [
-            h.stft(window_size=window_size, scale_to=scale_to, **kwargs) for h in GWs
-        ]
 
 
 ## ---------------------------------------------------------------------
