@@ -24,6 +24,7 @@ class PNSData:
             raise ValueError(
                 "PNS postprocessing does not exist, please run the 'Supernova postprocessing'."
             )
+        self.__tidal_fname = "tidal_postprocessing.h5"
         self.tob = tob
         self.__dim = dim
 
@@ -218,6 +219,28 @@ class PNSData:
         elif rad == "full":
             return load_dataset(self.__path, self.__fname, "/local/r", True)
         raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def tidal_deformability(self, **kwargs):
+        if not os.path.exists(os.path.join(self.__path, self.__tidal_fname)):
+            raise ValueError(
+                "Tidal deformability postprocessing does not exist, please run the 'Tidal postprocessing'."
+            )
+        return load_dataset(
+            self.__path, self.__tidal_fname, "/PNS/tidal_deformability", True
+        )
+
+    @smooth
+    @derive
+    @sum_tob
+    def Love_number(self, **kwargs):
+        if not os.path.exists(os.path.join(self.__path, self.__tidal_fname)):
+            raise ValueError(
+                "Tidal deformability postprocessing does not exist, please run the 'Tidal postprocessing'."
+            )
+        return load_dataset(self.__path, self.__tidal_fname, "/PNS/kappa2", True)
 
     @smooth
     @derive
