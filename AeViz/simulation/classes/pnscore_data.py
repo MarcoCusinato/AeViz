@@ -1,0 +1,352 @@
+import os
+from typing import Literal
+
+import numpy as np
+
+from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
+from AeViz.utils.files.file_utils import create_series, load_dataset
+
+
+class PNSCoreData:
+    def __init__(self, path, tob, grid, dim):
+        self.__fname = "PNScore_postprocessing.h5"
+        if isinstance(path, list):
+            for pp in path:
+                if os.path.exists(os.path.join(pp, self.__fname)):
+                    self.__full_path = os.path.join(pp, self.__fname)
+                    self.__path = pp
+                    break
+        else:
+            if os.path.join(path, self.__fname):
+                self.__full_path = os.path.join(path, self.__fname)
+                self.__path = path
+        if not hasattr(self, "__full_path"):
+            raise ValueError(
+                "PNS postprocessing does not exist, please run the 'Supernova postprocessing'."
+            )
+        self.tob = tob
+        self.__dim = dim
+
+    @smooth
+    @derive
+    @sum_tob
+    def inertia_moment(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/I", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def magnetic_field(self, comp: Literal["max", "avg"] = "max", **kwargs):
+        if comp == "max":
+            return load_dataset(self.__path, self.__fname, "/global/bmax", True)
+        elif comp == "avg":
+            return load_dataset(self.__path, self.__fname, "/global/bavg", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def centre_of_mass(self, comp: Literal["x", "y", "z"] = "x", **kwargs):
+        if comp == "x":
+            return load_dataset(self.__path, self.__fname, "/global/cmass_x", True)
+        elif comp == "y":
+            return load_dataset(self.__path, self.__fname, "/global/cmass_y", True)
+        elif comp == "z":
+            return load_dataset(self.__path, self.__fname, "/global/cmass_z", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def magnetic_energy(
+        self,
+        comp: Literal["r", "theta", "phi", "poloidal", "toroidal"] = "poloidal",
+        **kwargs,
+    ):
+        if comp == "r":
+            return load_dataset(self.__path, self.__fname, "/global/ebr", True)
+        elif comp == "theta":
+            return load_dataset(self.__path, self.__fname, "/global/ebt", True)
+        elif comp == "phi":
+            return load_dataset(self.__path, self.__fname, "/global/ebp", True)
+        elif comp == "poloidal":
+            if self.__dim == 2:
+                t = load_dataset(self.__path, self.__fname, "time")
+                br = load_dataset(self.__path, self.__fname, "/global/ebr")
+                bt = load_dataset(self.__path, self.__fname, "/global/ebt")
+                bpol = br + bt
+                bpol.set(
+                    cmap="PuBuGn",
+                    label="$E_{\\rm mag,pol,PNS}$",
+                    limits=[1e42, 1e51],
+                    log=True,
+                    name="poloidal_magnetic_energy",
+                )
+                return create_series(t, bpol)
+            else:
+                return load_dataset(self.__path, self.__fname, "/global/ebpol", True)
+        elif comp == "toroidal":
+            if self.__dim == 2:
+                btor = load_dataset(self.__path, self.__fname, "/global/ebp", True)
+                btor.data.set(
+                    cmap="PuBuGn",
+                    label="$E_{\\rm mag,tor,PNS}$",
+                    limits=[1e42, 1e51],
+                    log=True,
+                    name="toroidal_magnetic_energy",
+                )
+                return btor
+            else:
+                return load_dataset(self.__path, self.__fname, "/global/ebtor", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def kinetick_energy(
+        self,
+        comp: Literal["r", "theta", "phi", "rotational", "residual"] = "poloidal",
+        **kwargs,
+    ):
+        if comp == "r":
+            return load_dataset(self.__path, self.__fname, "/global/er", True)
+        elif comp == "theta":
+            return load_dataset(self.__path, self.__fname, "/global/et", True)
+        elif comp == "phi":
+            return load_dataset(self.__path, self.__fname, "/global/ep", True)
+        elif comp == "rotational":
+            if self.__dim == 2:
+                erot = load_dataset(self.__path, self.__fname, "/global/ep", True)
+                erot.data.set(
+                    cmap="Oranges",
+                    label="$E_{\\rm rot,core}$",
+                    limits=[1e46, 1e53],
+                    log=True,
+                    name="rotational_energy",
+                )
+                return erot
+            else:
+                return load_dataset(self.__path, self.__fname, "/global/erot", True)
+        elif comp == "residual":
+            if self.__dim == 2:
+                t = load_dataset(self.__path, self.__fname, "time")
+                er = load_dataset(self.__path, self.__fname, "/global/er")
+                et = load_dataset(self.__path, self.__fname, "/global/et")
+                eres = er + et
+                eres.set(
+                    cmap="YlOrBr",
+                    label="$E_{\\rm turb,core}$",
+                    limits=[1e46, 1e53],
+                    log=True,
+                    name="turbulent_energy",
+                )
+                return create_series(t, eres)
+            else:
+                return load_dataset(self.__path, self.__fname, "/global/eres", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def internal_energy(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/ei", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def gravitational_energy(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/eg", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def angular_momentum(
+        self,
+        comp: Literal["x", "y", "z", "tot"] = "tot",
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, f"/global/j{comp.lower()}", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def average_entropy(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/savg", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def average_Ye(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/yeavg", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def average_temperature(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/tavg", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def mass(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/mass", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def mass_flux(self, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/global/mflux", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def radius(self, rad: Literal["avg", "max", "min", "full"] = "avg", **kwargs):
+        if rad in ["avg", "min", "max"]:
+            return load_dataset(self.__path, self.__fname, f"/global/r{rad}", True)
+        elif rad == "full":
+            return load_dataset(self.__path, self.__fname, "/local/r", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_magnetic_field(
+        self, comp: Literal["r", "theta", "phi", "poloidal", "toroidal"] = "r", **kwargs
+    ):
+        if comp == "r":
+            return load_dataset(self.__path, self.__fname, "/local/br", True)
+        elif comp == "theta":
+            return load_dataset(self.__path, self.__fname, "/local/bt", True)
+        elif comp == "phi":
+            return load_dataset(self.__path, self.__fname, "/local/bp", True)
+        elif comp == "bpol":
+            if self.__dim == 2:
+                br = load_dataset(self.__path, self.__fname, "/local/br")
+                bt = load_dataset(self.__path, self.__fname, "/local/bt")
+                t = load_dataset(self.__path, self.__fname, "time")
+                bpol = np.sqrt(br**2 + bt**2)
+                bpol.set(
+                    cmap="PuRd",
+                    label="$B_{\\rm pol,core}$",
+                    limits=[0, 10000000000000000],
+                    log=True,
+                    name="surface_Bpol",
+                )
+                return create_series(t, bpol)
+            else:
+                return load_dataset(self.__path, self.__fname, "/local/bpol", True)
+        elif comp == "btor":
+            if self.__dim == 2:
+                btor = load_dataset(self.__path, self.__fname, "/local/bp", True)
+                btor.data.set(
+                    cmap="PuRd",
+                    label="$B_{\\rm tor,core}$",
+                    limits=[0, 10000000000000000],
+                    log=True,
+                    name="surface_Btor",
+                )
+                return btor
+            else:
+                return load_dataset(self.__path, self.__fname, "/local/btor", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_plasma_beta(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/beta", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_velocity(
+        self,
+        comp: Literal["r", "theta", "phi", "rotational"] = "r",
+        **kwargs,
+    ):
+        if comp == "r":
+            return load_dataset(self.__path, self.__fname, "/local/vr", True)
+        elif comp == "theta":
+            return load_dataset(self.__path, self.__fname, "/local/vt", True)
+        elif comp == "phi":
+            return load_dataset(self.__path, self.__fname, "/local/vp", True)
+        elif comp == "rotational":
+            if self.__dim == 2:
+                vrot = load_dataset(self.__path, self.__fname, "/local/vp", True)
+                vrot.data.set(
+                    cmap="twilight_shifted",
+                    label="$v_{\\rm rot,core}$",
+                    limits=[0, 0.5],
+                    log=False,
+                    name="surface_rotational_velocity",
+                )
+                return vrot
+            else:
+                return load_dataset(self.__path, self.__fname, "/local/vrot", True)
+        raise ValueError("Component not available")
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_omega(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/omg", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_mass(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/m", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_mass_flux(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/mflux", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_pressure(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/p", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_density(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/rho", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_temperature(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/t", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def surface_Ye(
+        self,
+        **kwargs,
+    ):
+        return load_dataset(self.__path, self.__fname, "/local/ye", True)

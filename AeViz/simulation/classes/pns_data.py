@@ -17,8 +17,8 @@ class PNSData:
                     self.__path = pp
                     break
         else:
-            if os.path.join(path, "PNS_postprocessing.h5"):
-                self.__full_path = os.path.join(path, "PNS_postprocessing.h5")
+            if os.path.join(path, self.__fname):
+                self.__full_path = os.path.join(path, self.__fname)
                 self.__path = path
         if not hasattr(self, "__full_path"):
             raise ValueError(
