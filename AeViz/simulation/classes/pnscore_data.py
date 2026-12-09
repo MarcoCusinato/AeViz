@@ -77,7 +77,7 @@ class PNSCoreData:
                 bpol = br + bt
                 bpol.set(
                     cmap="PuBuGn",
-                    label="$E_{\\rm mag,pol,PNS}$",
+                    label="$E_{\\rm mag,pol,core}$",
                     limits=[1e42, 1e51],
                     log=True,
                     name="poloidal_magnetic_energy",
@@ -90,7 +90,7 @@ class PNSCoreData:
                 btor = load_dataset(self.__path, self.__fname, "/global/ebp", True)
                 btor.data.set(
                     cmap="PuBuGn",
-                    label="$E_{\\rm mag,tor,PNS}$",
+                    label="$E_{\\rm mag,tor,core}$",
                     limits=[1e42, 1e51],
                     log=True,
                     name="toroidal_magnetic_energy",
