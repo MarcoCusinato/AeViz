@@ -15,7 +15,7 @@ def create_profile_series(func):
         data = func(*args, **kwargs)
 
         return aeseries(
-            data.data,
+            data,
             time=args[0].time.copy(),
             radius=args[0].r.copy(),
         )
