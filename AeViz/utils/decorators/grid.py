@@ -16,8 +16,8 @@ def create_profile_series(func):
 
         return aeseries(
             data.data,
-            time=args[0]._ProfilesData__time.copy(),
-            radius=args[0]._ProfilesData__r.copy(),
+            time=args[0].time.copy(),
+            radius=args[0].r.copy(),
         )
 
     return wrapper
@@ -96,11 +96,15 @@ def get_grid(func):
                 args[0].cell.phi(args[0].ghost),
             )
             X, Y = gr.cartesian_grid_2D(kwargs["plane"], 64)
-            index_theta, index_phi = _get_plane_indices(args[0], kwargs["plane"])
+            index_theta, index_phi = _get_plane_indices(
+                args[0], kwargs["plane"]
+            )
             for dd in data:
                 outdata.append(
                     aeseries(
-                        _plane_cut(args[0].dim, dd, gr, index_theta, index_phi),
+                        _plane_cut(
+                            args[0].dim, dd, gr, index_theta, index_phi
+                        ),
                         **{X.name: X, Y.name: Y},
                     )
                 )
@@ -110,7 +114,10 @@ def get_grid(func):
                 outdata.append(
                     aeseries(
                         function_average(
-                            dd, args[0].dim, "Omega", args[0].cell.dOmega(args[0].ghost)
+                            dd,
+                            args[0].dim,
+                            "Omega",
+                            args[0].cell.dOmega(args[0].ghost),
                         ),
                         mass=gmass,
                     )
@@ -201,7 +208,9 @@ def _plane_cut(dim, data, gr, indextheta=None, indexphi=None):
             return np.concatenate(
                 [
                     np.flip(data[indexphi, :, :], axis=0),
-                    data[(indexphi + data.shape[0] // 2) % data.shape[0], :, :],
+                    data[
+                        (indexphi + data.shape[0] // 2) % data.shape[0], :, :
+                    ],
                 ],
                 axis=0,
             )
@@ -218,7 +227,9 @@ def _get_plane_avgs(sim, data, plane):
             return aeseries(data, radius=radius)
         else:
             return aeseries(
-                function_average(data, sim.dim, "Omega", sim.cell.dOmega(sim.ghost)),
+                function_average(
+                    data, sim.dim, "Omega", sim.cell.dOmega(sim.ghost)
+                ),
                 radius=radius,
             )
     elif plane in ["theta", "th"]:
@@ -265,9 +276,9 @@ def _get_plane_avgs(sim, data, plane):
 
 def _get_indices(sim, data, plane):
     plane = tuple([list(pl) if type(pl) == range else pl for pl in plane])
-    assert all([pl is None or type(pl) in [list, int, float] for pl in plane]), (
-        "Indices must either be int, None, list, float or range."
-    )
+    assert all(
+        [pl is None or type(pl) in [list, int, float] for pl in plane]
+    ), "Indices must either be int, None, list, float or range."
     radius = sim.cell.radius(sim.ghost)
     theta = sim.cell.theta(sim.ghost)
     phi = sim.cell.phi(sim.ghost)
@@ -286,7 +297,10 @@ def _get_indices(sim, data, plane):
             warnings.warn("Too many indices, considering only the first two.")
             plane = tuple(list(plane[:2]))
         if plane[0] is None and plane[1] is None:
-            return [aeseries(data[i, :], radius=radius) for i in range(data.shape[0])]
+            return [
+                aeseries(data[i, :], radius=radius)
+                for i in range(data.shape[0])
+            ]
         elif plane[0] is None:
             if type(plane[1]) == list:
                 return [aeseries(data[i, :], radius=radius) for i in plane[1]]
@@ -301,7 +315,9 @@ def _get_indices(sim, data, plane):
             raise TypeError("Not supported.")
     else:
         if len(plane) > 3:
-            warnings.warn("Too many indices, considering only the first three.")
+            warnings.warn(
+                "Too many indices, considering only the first three."
+            )
             plane = tuple(list(plane[:3]))
         if isinstance(plane[0], (aerray, float, str)) or (
             len(plane) == 1 and isinstance(plane[0], int)
@@ -350,30 +366,43 @@ def _get_indices(sim, data, plane):
             if type(plane[1]) == int:
                 if type(plane[2]) == list:
                     return [
-                        aeseries(data[i, plane[1], :], radius=radius) for i in plane[2]
+                        aeseries(data[i, plane[1], :], radius=radius)
+                        for i in plane[2]
                     ]
                 else:
                     return aeseries(data[plane[2], plane[1], :], radius=radius)
             else:
-                return [aeseries(data[plane[2], i, :], radius=radius) for i in plane[1]]
+                return [
+                    aeseries(data[plane[2], i, :], radius=radius)
+                    for i in plane[1]
+                ]
         elif plane[1] is None:
             if type(plane[0]) == int:
                 if type(plane[2]) == list:
                     return [
-                        aeseries(data[i, :, plane[0]], theta=theta) for i in plane[2]
+                        aeseries(data[i, :, plane[0]], theta=theta)
+                        for i in plane[2]
                     ]
                 else:
                     return aeseries(data[plane[2], :, plane[0]], theta=theta)
             else:
-                return [aeseries(data[plane[2], :, i], theta=theta) for i in plane[0]]
+                return [
+                    aeseries(data[plane[2], :, i], theta=theta)
+                    for i in plane[0]
+                ]
         elif plane[2] is None:
             if type(plane[1]) == int:
                 if type(plane[0]) == list:
-                    return [aeseries(data[:, plane[1], i], phi=phi) for i in plane[0]]
+                    return [
+                        aeseries(data[:, plane[1], i], phi=phi)
+                        for i in plane[0]
+                    ]
                 else:
                     return aeseries(data[:, plane[1], plane[0]], phi=phi)
             else:
-                return [aeseries(data[:, i, plane[0]], phi=phi) for i in plane[1]]
+                return [
+                    aeseries(data[:, i, plane[0]], phi=phi) for i in plane[1]
+                ]
         else:
             raise TypeError("Not supported")
 
