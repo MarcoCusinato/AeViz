@@ -1,5 +1,6 @@
 import os
 
+import h5py
 import numpy as np
 
 from AeViz.cell.cell import cell
@@ -42,9 +43,13 @@ class SimulationCore:
             self.simulation_name, pltf(), simulation_folder_path, dim
         )
         parfile = load_parfile("start.pars", os.path.join(self.path, "pars"))
-        self.GEOM, self.dim, self.relativistic, self.evolved_qts, self.lapse_form = (
-            get_simulation_info(parfile)
-        )
+        (
+            self.GEOM,
+            self.dim,
+            self.relativistic,
+            self.evolved_qts,
+            self.lapse_form,
+        ) = get_simulation_info(parfile)
         self.ghost_cells = get_stencils(parfile)
         self.hydroTHD_index = get_indices_from_parfile(parfile)
         self.cell = cell(
@@ -71,24 +76,14 @@ class SimulationCore:
         ## Paths to the main simulation folders
         self.__log_path = os.path.join(self.path, "log")
         self.__hdf_path = os.path.join(self.path, "outp-hdf")
-        self.__grid_path = os.path.join(self.path, "grid")
-        ## Name of the files containing global simulation data
-        self.__integrated_nu_path = "neu.dat"
-        self.__rho_max_path = "rho.dat"
-        self.__grw_path = "grw.dat"
-        self.__mag_data = "mag.dat"
-        self.__erg_data = "erg.dat"
-        self.__vel_data = "vel.dat"
         ## Dictionary containing the opened log files. Useful especially
         ## when working remote
         self.__loaded_files = {}
-        ## store the gws parameters and the gws strain class
-        self.__gws = None
-        self.__gws_param = {}
         ## Opened file name
         self.__data_h5 = None
         self.__opened_hdf_file = ""
         self.__hdf_file_list = self.__get_hdf_file_list()
+        self.tob = None
         self.no_new = True  ## We do not compute the new postprocessing
 
     ## -----------------------------------------------------------------
@@ -115,7 +110,65 @@ class SimulationCore:
     def hdf_file_list(self):
         return self.__hdf_file_list
 
-    def find_file_from_time(self, time_to_find, return_index=False, tob_corrected=True):
+    def open_timestep(self, file_name: str) -> None:
+        """
+        Opens the corresponding binary file if exists. If it is already
+        open it does nothing.
+
+        Parameters
+        ----------
+        file_name : str
+            name of the file to open
+
+        Raises
+        ------
+        ValueError
+            File not exists.
+        """
+        if file_name not in self.hdf_file_list:
+            raise ValueError(f"File {file_name} does not exist.")
+        if self.__opened_hdf_file == file_name and self.__data_h5 is not None:
+            return
+        if self.__data_h5 is not None:
+            self.__data_h5.close()
+
+        self.__opened_hdf_file = file_name
+        self.__data_h5 = h5py.File(
+            os.path.join(self.__hdf_path, file_name), "r"
+        )
+
+    def load_log_file(self, file_name: str) -> np.array:
+        """
+        Loads a text file into a numpy array and stores it.
+
+        Parameters
+        ----------
+        file_name : str
+            name of the file to load
+
+        Returns
+        -------
+        np.array
+            2D table containing the selected log file
+
+        Raises
+        ------
+        ValueError
+            When the selected file does not exist
+        """
+        if file_name not in os.listdir(self.__log_path):
+            raise ValueError(
+                f"File named {file_name} is not among the log files."
+            )
+        if not file_name in self.__loaded_files:
+            self.__loaded_files[file_name] = load_file(
+                self.__log_path, file_name
+            )
+        return self.__loaded_files[file_name]
+
+    def find_file_from_time(
+        self, time_to_find, return_index=False, tob_corrected=True
+    ):
         """
         Returns the name of the file corresponding to the given time. If
         return_index is True, returns the index of the file in the
@@ -141,7 +194,9 @@ class SimulationCore:
     def error(self, file_name, **kwargs):
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["thd/data"][..., self.hydroTHD_index["thd"]["I_EOSERR"]]
+                self.data_h5["thd/data"][
+                    ..., self.hydroTHD_index["thd"]["I_EOSERR"]
+                ]
             ),
             self.dim,
         )
@@ -157,11 +212,7 @@ class SimulationCore:
 
     @subtract_tob
     def global_error(self, tob_corrected=True, **kwargs):
-        if not self.__erg_data in self.__loaded_files:
-            self.__loaded_files[self.__erg_data] = load_file(
-                self.__log_path, self.__erg_data
-            )
-        data = self.__loaded_files[self.__erg_data]
+        data = self.load_log_file["erg.dat"]
         return aeseries(
             aerray(
                 data[:, -1],
@@ -172,7 +223,9 @@ class SimulationCore:
                 limits=[1, 1e3],
                 log=True,
             ),
-            time=aerray(data[:, 2], u.s, "time", r"$t$", None, [0, data[-1, 2]], False),
+            time=aerray(
+                data[:, 2], u.s, "time", r"$t$", None, [0, data[-1, 2]], False
+            ),
         )
 
     ## QOF
@@ -186,8 +239,13 @@ class SimulationCore:
         Time of the simulation. If tob_corrected is True, the time is
         corrected for the time of bounce.
         """
-        data = aerray(self.__data_h5["Parameters/t"][0], u.s, "time", "$t$")
+        data = aerray(self.data_h5["Parameters/t"][0], u.s, "time", "$t$")
         if tob_corrected:
             data -= self.tob
             data.set("time", r"$t-t_\mathrm{b}$")
         return data
+
+    def time_of_bounce(self):
+        raise NotImplementedError(
+            "Not implemented in this class, refer to 'SupernovaMethods'"
+        )
