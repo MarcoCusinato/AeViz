@@ -7,6 +7,7 @@ import numpy as np
 
 from AeViz.simulation.classes.gain_data import GainData
 from AeViz.simulation.classes.innercore_data import InnerCoreData
+from AeViz.simulation.classes.neutrinos import NeutrinoData
 from AeViz.simulation.classes.pns_data import PNSData
 from AeViz.simulation.classes.pnscore_data import PNSCoreData
 from AeViz.simulation.classes.profiles_data import ProfilesData
@@ -128,10 +129,13 @@ class SupernovaMethods(SimulationCore):
         -------
         PNSData | None
         """
-        return PNSData(self.storage_path, self.tob, None, self.dim)
+        try:
+            return PNSData(self.storage_path, self.tob, None, self.dim)
+        except ValueError:
+            return None
 
     @cached_property
-    def innercore(self) -> InnerCoreData:
+    def innercore(self) -> InnerCoreData | None:
         """
         Returns the innercore postprocessing
 
@@ -145,7 +149,7 @@ class SupernovaMethods(SimulationCore):
             return None
 
     @cached_property
-    def gain(self) -> GainData:
+    def gain(self) -> GainData | None:
         """
         Returns the gain region postprocessing
 
@@ -159,7 +163,7 @@ class SupernovaMethods(SimulationCore):
             return None
 
     @cached_property
-    def shock(self) -> ShockData:
+    def shock(self) -> ShockData | None:
         """
         Returns the shock region postprocessing
 
@@ -173,7 +177,7 @@ class SupernovaMethods(SimulationCore):
             return None
 
     @cached_property
-    def profiles(self) -> ProfilesData:
+    def profiles(self) -> ProfilesData | None:
         """
         Returns the shock region postprocessing
 
@@ -187,6 +191,25 @@ class SupernovaMethods(SimulationCore):
                 self.tob,
                 self.grid.radius,
                 self.cell.dr_integration(self.ghost),
+                self.dim,
+            )
+        except ValueError:
+            return None
+
+    @cached_property
+    def neutrinos(self) -> NeutrinoData | None:
+        """
+        Returns the neutrino postprocessing
+
+        Returns
+        -------
+        GainData
+        """
+        try:
+            return NeutrinoData(
+                self.storage_path,
+                self.tob,
+                self.grid,
                 self.dim,
             )
         except ValueError:
