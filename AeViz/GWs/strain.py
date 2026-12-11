@@ -167,7 +167,9 @@ class GWstrain:
 
         self.set_fft_config()
         ## Utilities
-        self.is_detrended = False  ## has the EMD be performed and the residual removed
+        self.is_detrended = (
+            False  ## has the EMD be performed and the residual removed
+        )
         self.is_regular = False
         self.is_padded = False
         self.asds = {}
@@ -185,7 +187,10 @@ class GWstrain:
         """
         if self.sim_dim == 2:
             outdata = GWstrain(
-                np.stack((self.time[indices].value, self.hple[indices].value), axis=-1),
+                np.stack(
+                    (self.time[indices].value, self.hple[indices].value),
+                    axis=-1,
+                ),
                 self.time.unit,
                 self.hple.unit,
                 self.distance,
@@ -211,7 +216,10 @@ class GWstrain:
                 self.distance,
                 self.tob_corrected,
                 self.tob,
-                **{name: getattr(self, name)[indices] for name in self.quadrupole_set},
+                **{
+                    name: getattr(self, name)[indices]
+                    for name in self.quadrupole_set
+                },
             )
             outdata.is_detrended = self.is_detrended
             outdata.fft_config = self.fft_config
@@ -235,7 +243,12 @@ class GWstrain:
         """
         strain = getattr(self, key).copy()
         if dimensionless:
-            lb, nm, lm, cm = strain.label, strain.name, strain.limits, strain.cmap
+            lb, nm, lm, cm = (
+                strain.label,
+                strain.name,
+                strain.limits,
+                strain.cmap,
+            )
             lb = lb.replace(r"\mathcal{D}", "")
             lm = [
                 (lm[0] * strain.unit / self.distance)
@@ -257,7 +270,9 @@ class GWstrain:
         be used. New attributes called "attr_ref" will be created.
         """
         if self.fft_config["dt"] is not None:
-            n = int(((self.time[-1] - self.time[0]) / self.fft_config["dt"]).value)
+            n = int(
+                ((self.time[-1] - self.time[0]) / self.fft_config["dt"]).value
+            )
         elif self.fft_config["n"] is not None:
             n = self.fft_config["n"]
         else:
@@ -298,7 +313,9 @@ class GWstrain:
             win = np.ones
         else:
             try:
-                win = getattr(scipy.signal.windows, self.fft_config["window_type"])
+                win = getattr(
+                    scipy.signal.windows, self.fft_config["window_type"]
+                )
             except AttributeError:
                 win = getattr(np, self.fft_config["window_type"])
             win_kwargs = inspect.signature(win).parameters
@@ -338,12 +355,17 @@ class GWstrain:
         dt = time[1] - time[0]
         n = int((length / (dt)).value)
         time_before = (
-            np.linspace((time[0] - length).value, time[0].value, n, endpoint=False)
+            np.linspace(
+                (time[0] - length).value, time[0].value, n, endpoint=False
+            )
             * time.unit
         )
         time_after = (
             np.linspace(
-                (time[-1] + dt).value, (time[-1] + dt + length).value, n, endpoint=True
+                (time[-1] + dt).value,
+                (time[-1] + dt + length).value,
+                n,
+                endpoint=True,
             )
             * time.unit
         )
@@ -353,13 +375,19 @@ class GWstrain:
         self.time.set(name=nm, label=lb, limits=[-0.005, self.time[-1].value])
 
         if isinstance(self.fft_config["pad_value"], list):
-            padding_left = np.ones(n) * self.fft_config["pad_value"][0] * self.hple.unit
+            padding_left = (
+                np.ones(n) * self.fft_config["pad_value"][0] * self.hple.unit
+            )
             padding_right = (
                 np.ones(n) * self.fft_config["pad_value"][1] * self.hple.unit
             )
         else:
-            padding_left = np.ones(n) * self.fft_config["pad_value"] * self.hple.unit
-            padding_right = np.ones(n) * self.fft_config["pad_value"] * self.hple.unit
+            padding_left = (
+                np.ones(n) * self.fft_config["pad_value"] * self.hple.unit
+            )
+            padding_right = (
+                np.ones(n) * self.fft_config["pad_value"] * self.hple.unit
+            )
 
         for hh in ["hple_ref", "hplp_ref", "hcre_ref", "hcrp_ref"]:
             h = getattr(self, hh)
@@ -402,7 +430,8 @@ class GWstrain:
             fft.set(
                 name=f"FFT {h.name}",
                 label=merge_strings(
-                    r"$\mathcal{D}$", apply_symbol(h.label.replace(r"\mathcal{D}", ""))
+                    r"$\mathcal{D}$",
+                    apply_symbol(h.label.replace(r"\mathcal{D}", "")),
                 ),
             )
             setattr(self, f"{hh[:4]}_fft", fft)
@@ -635,7 +664,9 @@ class GWstrain:
         def butter_filter(signal, fs, cutoff, order=4):
             nyquist = 0.5 * fs
             normal_cutoff = np.array(cutoff) / nyquist
-            b, a = scipy.signal.butter(order, normal_cutoff, btype="low", analog=False)
+            b, a = scipy.signal.butter(
+                order, normal_cutoff, btype="low", analog=False
+            )
             return scipy.signal.filtfilt(b, a, signal.value)
 
         def logistic_function(t, L, k, t0):
@@ -653,7 +684,9 @@ class GWstrain:
                 dt = self.time[1] - self.time[0]
                 fs = (1 / dt).to(u.Hz).value
                 ts = self.time[-1]
-                window = int(((10 * u.ms) / dt).to(u.dimensionless_unscaled).value)
+                window = int(
+                    ((10 * u.ms) / dt).to(u.dimensionless_unscaled).value
+                )
                 polyorder = 3 if window > 3 else 1
                 for hh in ["hple", "hplp", "hcre", "hcrp"]:
                     h = getattr(self, hh)
@@ -664,7 +697,9 @@ class GWstrain:
                     h_filt = butter_filter(h, fs, 50) * h.unit
                     ## smooth the signal
                     h_filt = (
-                        scipy.signal.savgol_filter(h_filt.value, window, polyorder)
+                        scipy.signal.savgol_filter(
+                            h_filt.value, window, polyorder
+                        )
                         * h_filt.unit
                     )
                     ## Compute the coefficients
@@ -675,7 +710,9 @@ class GWstrain:
                     ## from the end
                     try:
                         itr = (
-                            np.where(h_filt.value[1:] * h_filt.value[:-1] < 0)[0][-1]
+                            np.where(h_filt.value[1:] * h_filt.value[:-1] < 0)[
+                                0
+                            ][-1]
                             + 1
                         )
                     except IndexError:
@@ -687,7 +724,10 @@ class GWstrain:
                     exponent = k * (self.time - t0)
                     ## Find the heuristic fit
                     h_fit_heu = L / (
-                        1 + np.exp(-(exponent).to(u.dimensionless_unscaled).value)
+                        1
+                        + np.exp(
+                            -(exponent).to(u.dimensionless_unscaled).value
+                        )
                     )
                     ## Fit with scipy
                     try:
@@ -698,11 +738,19 @@ class GWstrain:
                             p0=[L.value, k.value, t0.value],
                         )
                         L, k, t0 = popt
-                        h_fit = logistic_function(self.time.value, L, k, t0) * h.unit
+                        h_fit = (
+                            logistic_function(self.time.value, L, k, t0)
+                            * h.unit
+                        )
                         hcorr = h - h_fit
                         hcorr.set(label=lb, name=nm, limits=lm, cmap=cm)
                         setattr(self, hh, hcorr)
-                    except (RuntimeError, ValueError, TypeError, OverflowError):
+                    except (
+                        RuntimeError,
+                        ValueError,
+                        TypeError,
+                        OverflowError,
+                    ):
                         hcorr = h - h_fit_heu
                         hcorr.set(label=lb, name=nm, limits=lm, cmap=cm)
                         setattr(self, hh, hcorr)
@@ -853,9 +901,13 @@ class GWstrain:
         if not hasattr(self, "frequency"):
             self.compute_dEdf()
         const = 2 / np.pi**2 * c.G / c.c**3 / self.distance**2
-        self.hchar_eq_ene = np.sqrt(const * self.dEdf_eq).to(u.dimensionless_unscaled)
+        self.hchar_eq_ene = np.sqrt(const * self.dEdf_eq).to(
+            u.dimensionless_unscaled
+        )
         self.hchar_eq_ene.set(name="hchar pol", label=r"$h_{\rm char, eq}$")
-        self.hchar_pol_ene = np.sqrt(const * self.dEdf_pol).to(u.dimensionless_unscaled)
+        self.hchar_pol_ene = np.sqrt(const * self.dEdf_pol).to(
+            u.dimensionless_unscaled
+        )
         self.hchar_pol_ene.set(name="hchar pol", label=r"$h_{\rm char, pol}$")
 
         self.hchar_eq_fft = (
@@ -960,24 +1012,36 @@ class GWstrain:
                 )
             newASD = interpolate_ASD(self.asds[detector], self.frequency)
             self.SNR_ene[detector] = {
-                "eq": np.sqrt(np.nancumsum(df * self.hchar_eq_ene**2 / newASD**2)),
-                "pol": np.sqrt(np.nancumsum(df * self.hchar_pol_ene**2 / newASD**2)),
+                "eq": np.sqrt(
+                    np.nancumsum(df * self.hchar_eq_ene**2 / newASD**2)
+                ),
+                "pol": np.sqrt(
+                    np.nancumsum(df * self.hchar_pol_ene**2 / newASD**2)
+                ),
             }
             self.SNR_fft[detector] = {
-                "eq": np.sqrt(np.nancumsum(df * self.hchar_eq_fft**2 / newASD**2)),
-                "pol": np.sqrt(np.nancumsum(df * self.hchar_pol_fft**2 / newASD**2)),
+                "eq": np.sqrt(
+                    np.nancumsum(df * self.hchar_eq_fft**2 / newASD**2)
+                ),
+                "pol": np.sqrt(
+                    np.nancumsum(df * self.hchar_pol_fft**2 / newASD**2)
+                ),
             }
         else:
             for det in self.asds:
                 newASD = interpolate_ASD(self.asds[det], self.frequency)
                 self.SNR_ene[det] = {
-                    "eq": np.sqrt(np.nancumsum(df * self.hchar_eq_ene**2 / newASD**2)),
+                    "eq": np.sqrt(
+                        np.nancumsum(df * self.hchar_eq_ene**2 / newASD**2)
+                    ),
                     "pol": np.sqrt(
                         np.nancumsum(df * self.hchar_pol_ene**2 / newASD**2)
                     ),
                 }
                 self.SNR_fft[det] = {
-                    "eq": np.sqrt(np.nancumsum(df * self.hchar_eq_fft**2 / newASD**2)),
+                    "eq": np.sqrt(
+                        np.nancumsum(df * self.hchar_eq_fft**2 / newASD**2)
+                    ),
                     "pol": np.sqrt(
                         np.nancumsum(df * self.hchar_pol_fft**2 / newASD**2)
                     ),
@@ -1029,26 +1093,38 @@ class GWstrain:
             h_L=(h_+ + ih_\times)\sqrt{2}
         """
         self.hL_eq = (
-            (self.hple.value + self.hcre.unit * 1j) / np.sqrt(2) * self.hple.unit
+            (self.hple.value + self.hcre.unit * 1j)
+            / np.sqrt(2)
+            * self.hple.unit
         )
         self.hL_eq.set(
             name="left-handed mode equatorial", label=r"$\mathcal{D}h_{L,eq}$"
         )
         self.hR_eq = (
-            (self.hple.value - self.hcre.unit * 1j) / np.sqrt(2) * self.hple.unit
+            (self.hple.value - self.hcre.unit * 1j)
+            / np.sqrt(2)
+            * self.hple.unit
         )
         self.hL_eq.set(
             name="right-handed mode equatorial", label=r"$\mathcal{D}h_{R,eq}$"
         )
 
         self.hL_pol = (
-            (self.hplp.value + self.hcrp.unit * 1j) / np.sqrt(2) * self.hplp.unit
+            (self.hplp.value + self.hcrp.unit * 1j)
+            / np.sqrt(2)
+            * self.hplp.unit
         )
-        self.hL_pol.set(name="left-handed mode polar", label=r"$\mathcal{D}h_{L,pol}$")
+        self.hL_pol.set(
+            name="left-handed mode polar", label=r"$\mathcal{D}h_{L,pol}$"
+        )
         self.hR_pol = (
-            (self.hplp.value - self.hcrp.unit * 1j) / np.sqrt(2) * self.hplp.unit
+            (self.hplp.value - self.hcrp.unit * 1j)
+            / np.sqrt(2)
+            * self.hplp.unit
         )
-        self.hL_pol.set(name="right-handed mode polar", label=r"$\mathcal{D}h_{R,pol}$")
+        self.hL_pol.set(
+            name="right-handed mode polar", label=r"$\mathcal{D}h_{R,pol}$"
+        )
 
     def get_modes(
         self,
@@ -1159,10 +1235,19 @@ class GWstrain:
             except TypeError:
                 win = win(win_len)
 
-            SFT = scipy.signal.ShortTimeFFT(win, hop, fs.value, scale_to="magnitude")
-            frequency = aerray(SFT.f, u.Hz, "frequency", r"$f$", None, [0, 2000], False)
+            SFT = scipy.signal.ShortTimeFFT(
+                win, hop, fs.value, scale_to="magnitude"
+            )
+            frequency = aerray(
+                SFT.f, u.Hz, "frequency", r"$f$", None, [0, 2000], False
+            )
             time = aerray(
-                SFT.t(len(tm)) + tm[0].value, u.s, tm.name, tm.label, None, tm.limits
+                SFT.t(len(tm)) + tm[0].value,
+                u.s,
+                tm.name,
+                tm.label,
+                None,
+                tm.limits,
             )
             hptilde = SFT.stft(hp.value)
             hctilde = SFT.stft(hc.value)
@@ -1188,23 +1273,29 @@ class GWstrain:
         if parameter == "V":
             par = (
                 1j
-                * (hptilde * np.conjugate(hctilde) - hctilde * np.conjugate(hptilde))
+                * (
+                    hptilde * np.conjugate(hctilde)
+                    - hctilde * np.conjugate(hptilde)
+                )
                 / 2
             )
             nm, lb = "V", r"$V$"
         elif parameter == "I":
             par = (
-                hptilde * np.conjugate(hptilde) + hctilde * np.conjugate(hctilde)
+                hptilde * np.conjugate(hptilde)
+                + hctilde * np.conjugate(hctilde)
             ) / 2
             nm, lb = "I", r"$I$"
         elif parameter == "Q":
             par = (
-                hptilde * np.conjugate(hptilde) - hctilde * np.conjugate(hctilde)
+                hptilde * np.conjugate(hptilde)
+                - hctilde * np.conjugate(hctilde)
             ) / 2
             nm, lb = "Q", r"$Q$"
         elif parameter == "U":
             par = (
-                hptilde * np.conjugate(hctilde) + hctilde * np.conjugate(hptilde)
+                hptilde * np.conjugate(hctilde)
+                + hctilde * np.conjugate(hptilde)
             ) / 2
             nm, lb = "U", r"$U$"
 
@@ -1295,7 +1386,9 @@ class GWstrain:
             zero_afterbi = np.argmax(zeros >= bouncei)
             ## Find the valley between two successive zero crossings
             mini = (
-                np.argmin(h.data[zeros[zero_afterbi] : zeros[zero_afterbi + 1] + 1])
+                np.argmin(
+                    h.data[zeros[zero_afterbi] : zeros[zero_afterbi + 1] + 1]
+                )
                 + zeros[zero_afterbi]
             )
             ## Find the maximum between the minimum zero crossing and
@@ -1349,7 +1442,9 @@ class GWstrain:
             ):
                 indices = [
                     firsti + ini,
-                    np.argmax(h.data[firsti : zeros[zeros_premax]]) + firsti + ini,
+                    np.argmax(h.data[firsti : zeros[zeros_premax]])
+                    + firsti
+                    + ini,
                     maxi + ini,
                     zeros[zero_aftermax] + ini,
                 ]
@@ -1370,7 +1465,9 @@ class GWstrain:
             deltah = deltah / self.distance
             hlab = hlab.replace(r"\mathcal{D}", "")
 
-        deltah.set(name="strain range width", label=merge_strings(r"$\Delta$", hlab))
+        deltah.set(
+            name="strain range width", label=merge_strings(r"$\Delta$", hlab)
+        )
         if return_indices:
             return (deltah, indices)
         return deltah
@@ -1443,7 +1540,9 @@ class GWstrain:
             frequency of the oscillation
         """
         ## Compute the indices of the  oscillation
-        _, ind = self.range_strain_width(peak, comp, time_range, tol, False, True)
+        _, ind = self.range_strain_width(
+            peak, comp, time_range, tol, False, True
+        )
         h = self.get_polarisation(comp, False)
         ## Cut the polarisation
         h = h[ind[0] : ind[-1]]
@@ -1454,7 +1553,10 @@ class GWstrain:
         time = np.concatenate(
             (
                 np.linspace(
-                    (h.time[0] - (1 * u.s)).value, h.time[0].value, n, endpoint=False
+                    (h.time[0] - (1 * u.s)).value,
+                    h.time[0].value,
+                    n,
+                    endpoint=False,
                 )
                 * h.time.unit,
                 h.time,
@@ -1471,7 +1573,9 @@ class GWstrain:
             (np.zeros(n) * h.data.unit, h.data, np.zeros(n) * h.data.unit)
         )
         new_time = (
-            np.linspace(time[0].value, time[-1].value, len(time), endpoint=True)
+            np.linspace(
+                time[0].value, time[-1].value, len(time), endpoint=True
+            )
             * time.unit
         ).to(u.s)
         new_h = np.interp(new_time.value, time.to(u.s).value, h.value) * h.unit
@@ -1488,5 +1592,7 @@ class GWstrain:
             fft.set(name="fourier transform", label=r"$\tilde h_{peak}$")
             if normalised:
                 fft /= np.max(fft)
-                fft.set(name="fourier transform", label=r"Normalised amplitude")
+                fft.set(
+                    name="fourier transform", label=r"Normalised amplitude"
+                )
             return aeseries(fft, frequency=frequency)
