@@ -35,6 +35,18 @@ version = { file = "__version__" }
 dependencies = { file = ["requirements.txt"] }
 optional-dependencies.companion = { file = ["companions.txt"] }
 
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.lint]
+extend-select = ["E501", "W505"]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 82
+
+[tool.ruff.format]
+docstring-code-format = true
+
 [tool.setuptools]
 script-files = ["bin/add_Aenus_sim_paths",
                 "bin/create_EEMD",
