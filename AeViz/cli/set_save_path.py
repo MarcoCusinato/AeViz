@@ -10,7 +10,7 @@ def main(args=None):
         default="local",
         nargs="+",
         help="Changes the default storage path. Allowed path are 'simulation' and 'local'. "
-        "'simulation' stores the postprocessing in the simulation folder, 'local' sores it in the home directory. "
+        "'simulation' stores the postprocessing in the simulation folder, 'local' stores it in the home directory. "
         "Can be supplied both.",
     )
     args = parser.parse_args()
