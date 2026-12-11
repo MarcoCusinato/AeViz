@@ -8,6 +8,7 @@ from AeViz.utils.files.file_utils import create_series, load_dataset
 class ShockData:
     def __init__(self, path, tob, grid, dim):
         self.__fname = "shock_postprocessing.h5"
+        self.__full_path = None
         if isinstance(path, list):
             for pp in path:
                 if os.path.exists(os.path.join(pp, self.__fname)):
@@ -18,7 +19,7 @@ class ShockData:
             if os.path.exists(os.path.join(path, self.__fname)):
                 self.__full_path = os.path.join(path, self.__fname)
                 self.__path = path
-        if not hasattr(self, "__full_path"):
+        if self.__full_path is None:
             raise ValueError(
                 "Shock region postprocessing does not exist, please run the 'Supernova postprocessing'."
             )
@@ -28,9 +29,17 @@ class ShockData:
     @smooth
     @derive
     @sum_tob
-    def inertia_moment(self, matter: Literal["all", "unbound"] = "all", **kwargs):
+    def inertia_moment(
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
+    ):
         return load_dataset(
-            self.__path, self.__fname, f"/global/I{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/global/I{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
@@ -40,6 +49,7 @@ class ShockData:
         self,
         comp: Literal["x", "y", "z"] = "x",
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         if comp == "x":
@@ -70,30 +80,46 @@ class ShockData:
     @sum_tob
     def magnetic_energy(
         self,
-        comp: Literal["r", "theta", "phi", "poloidal", "toroidal"] = "poloidal",
+        comp: Literal[
+            "r", "theta", "phi", "poloidal", "toroidal"
+        ] = "poloidal",
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         if comp == "r":
             return load_dataset(
-                self.__path, self.__fname, f"/global/ebr{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/global/ebr{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "theta":
             return load_dataset(
-                self.__path, self.__fname, f"/global/ebt{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/global/ebt{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "phi":
             return load_dataset(
-                self.__path, self.__fname, f"/global/ebp{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/global/ebp{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "poloidal":
             if self.__dim == 2:
                 t = load_dataset(self.__path, self.__fname, "time")
                 br = load_dataset(
-                    self.__path, self.__fname, f"/global/ebr{('_' + matter)[:-4][:4]}"
+                    self.__path,
+                    self.__fname,
+                    f"/global/ebr{('_' + matter)[:-4][:4]}",
                 )
                 bt = load_dataset(
-                    self.__path, self.__fname, f"/global/ebt{('_' + matter)[:-4][:4]}"
+                    self.__path,
+                    self.__fname,
+                    f"/global/ebt{('_' + matter)[:-4][:4]}",
                 )
                 bpol = br + bt
                 bpol.set(
@@ -151,19 +177,29 @@ class ShockData:
         self,
         comp: Literal["r", "theta", "phi", "rotational", "residual"] = "r",
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         if comp == "r":
             return load_dataset(
-                self.__path, self.__fname, f"/global/er{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/global/er{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "theta":
             return load_dataset(
-                self.__path, self.__fname, f"/global/et{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/global/et{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "phi":
             return load_dataset(
-                self.__path, self.__fname, f"/global/ep{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/global/ep{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "rotational":
             if self.__dim == 2:
@@ -196,10 +232,14 @@ class ShockData:
             if self.__dim == 2:
                 t = load_dataset(self.__path, self.__fname, "time")
                 er = load_dataset(
-                    self.__path, self.__fname, f"/global/er{('_' + matter)[:-4][:4]}"
+                    self.__path,
+                    self.__fname,
+                    f"/global/er{('_' + matter)[:-4][:4]}",
                 )
                 et = load_dataset(
-                    self.__path, self.__fname, f"/global/et{('_' + matter)[:-4][:4]}"
+                    self.__path,
+                    self.__fname,
+                    f"/global/et{('_' + matter)[:-4][:4]}",
                 )
                 eres = er + et
                 eres.set(
@@ -226,23 +266,39 @@ class ShockData:
     @smooth
     @derive
     @sum_tob
-    def internal_energy(self, matter: Literal["all", "unbound"] = "all", **kwargs):
+    def internal_energy(
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
+    ):
         return load_dataset(
-            self.__path, self.__fname, f"/global/ei{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/global/ei{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
-    def gravitational_energy(self, matter: Literal["all", "unbound"] = "all", **kwargs):
+    def gravitational_energy(
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
+    ):
         return load_dataset(
-            self.__path, self.__fname, f"/global/eg{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/global/eg{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
-    def unbound_matter_energy(self, **kwargs):
+    def unbound_matter_energy(self, tob_corrected=True, **kwargs):
         return load_dataset(self.__path, self.__fname, "/global/eunb", True)
 
     @smooth
@@ -252,6 +308,7 @@ class ShockData:
         self,
         comp: Literal["x", "y", "z", "tot"] = "tot",
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         return load_dataset(
@@ -264,25 +321,48 @@ class ShockData:
     @smooth
     @derive
     @sum_tob
-    def mass(self, matter: Literal["all", "unbound"] = "all", **kwargs):
+    def mass(
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
+    ):
         return load_dataset(
-            self.__path, self.__fname, f"/global/mass{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/global/mass{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
-    def neutrino_heating(self, matter: Literal["all", "unbound"] = "all", **kwargs):
+    def neutrino_heating(
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
+    ):
         return load_dataset(
-            self.__path, self.__fname, f"/global/nu_heat{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/global/nu_heat{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
-    def radius(self, rad: Literal["avg", "max", "min", "full"] = "avg", **kwargs):
+    def radius(
+        self,
+        rad: Literal["avg", "max", "min", "full"] = "avg",
+        tob_corrected=True,
+        **kwargs,
+    ):
         if rad in ["avg", "min", "max"]:
-            return load_dataset(self.__path, self.__fname, f"/global/r{rad}", True)
+            return load_dataset(
+                self.__path, self.__fname, f"/global/r{rad}", True
+            )
         elif rad == "full":
             return load_dataset(self.__path, self.__fname, "/local/r", True)
         raise ValueError("Component not available")
@@ -290,31 +370,58 @@ class ShockData:
     @smooth
     @derive
     @sum_tob
-    def asymmetry(self, comp: Literal["mass", "momentum"] = "mass", **kwargs):
+    def asymmetry(
+        self,
+        comp: Literal["mass", "momentum"] = "mass",
+        tob_corrected=True,
+        **kwargs,
+    ):
         if comp == "mass":
-            return load_dataset(self.__path, self.__fname, "/global/alpha_ej", True)
+            return load_dataset(
+                self.__path, self.__fname, "/global/alpha_ej", True
+            )
         elif comp == "momentum":
-            return load_dataset(self.__path, self.__fname, "/global/alpha_mom", True)
+            return load_dataset(
+                self.__path, self.__fname, "/global/alpha_mom", True
+            )
         raise ValueError("Component not available.")
 
     @smooth
     @derive
     @sum_tob
-    def ejecta_ye_tails(self, comp: Literal["high", "low"] = "low", **kwargs):
+    def ejecta_ye_tails(
+        self,
+        comp: Literal["high", "low"] = "low",
+        tob_corrected=True,
+        **kwargs,
+    ):
         if comp == "high":
-            return load_dataset(self.__path, self.__fname, "/global/ej_ye_055", True)
+            return load_dataset(
+                self.__path, self.__fname, "/global/ej_ye_055", True
+            )
         elif comp == "low":
-            return load_dataset(self.__path, self.__fname, "/global/ej_ye_045", True)
+            return load_dataset(
+                self.__path, self.__fname, "/global/ej_ye_045", True
+            )
         raise ValueError("Component not available.")
 
     @smooth
     @derive
     @sum_tob
-    def ejecta_ye_tails_centroid(self, comp: Literal["high", "low"] = "low", **kwargs):
+    def ejecta_ye_tails_centroid(
+        self,
+        comp: Literal["high", "low"] = "low",
+        tob_corrected=True,
+        **kwargs,
+    ):
         if comp == "high":
-            return load_dataset(self.__path, self.__fname, "/global/ej_rye_055", True)
+            return load_dataset(
+                self.__path, self.__fname, "/global/ej_rye_055", True
+            )
         elif comp == "low":
-            return load_dataset(self.__path, self.__fname, "/global/ej_rye_045", True)
+            return load_dataset(
+                self.__path, self.__fname, "/global/ej_rye_045", True
+            )
         raise ValueError("Component not available.")
 
     @smooth
@@ -323,20 +430,30 @@ class ShockData:
     def surface_mass(
         self,
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         return load_dataset(
-            self.__path, self.__fname, f"/local/m{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/local/m{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
     def surface_neutrino_heating(
-        self, matter: Literal["all", "unbound"] = "all", **kwargs
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
     ):
         return load_dataset(
-            self.__path, self.__fname, f"/local/nu_heat{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/local/nu_heat{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
@@ -346,19 +463,29 @@ class ShockData:
         self,
         comp: Literal["r", "theta", "phi"] = "r",
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         if comp == "r":
             return load_dataset(
-                self.__path, self.__fname, f"/local/ebr{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/local/ebr{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "theta":
             return load_dataset(
-                self.__path, self.__fname, f"/local/ebt{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/local/ebt{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "phi":
             return load_dataset(
-                self.__path, self.__fname, f"/local/ebp{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/local/ebp{('_' + matter)[:-4][:4]}",
+                True,
             )
         raise ValueError("Component not available")
 
@@ -369,19 +496,29 @@ class ShockData:
         self,
         comp: Literal["r", "theta", "phi"] = "r",
         matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
         **kwargs,
     ):
         if comp == "r":
             return load_dataset(
-                self.__path, self.__fname, f"/local/er{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/local/er{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "theta":
             return load_dataset(
-                self.__path, self.__fname, f"/local/et{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/local/et{('_' + matter)[:-4][:4]}",
+                True,
             )
         elif comp == "phi":
             return load_dataset(
-                self.__path, self.__fname, f"/local/ep{('_' + matter)[:-4][:4]}", True
+                self.__path,
+                self.__fname,
+                f"/local/ep{('_' + matter)[:-4][:4]}",
+                True,
             )
         raise ValueError("Component not available")
 
@@ -389,24 +526,36 @@ class ShockData:
     @derive
     @sum_tob
     def surface_internal_energy(
-        self, matter: Literal["all", "unbound"] = "all", **kwargs
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
     ):
         return load_dataset(
-            self.__path, self.__fname, f"/local/ei{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/local/ei{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
     def surface_gravitational_energy(
-        self, matter: Literal["all", "unbound"] = "all", **kwargs
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
     ):
         return load_dataset(
-            self.__path, self.__fname, f"/local/eg{('_' + matter)[:-4][:4]}", True
+            self.__path,
+            self.__fname,
+            f"/local/eg{('_' + matter)[:-4][:4]}",
+            True,
         )
 
     @smooth
     @derive
     @sum_tob
-    def surface_unbound_matter_energy(self, **kwargs):
+    def surface_unbound_matter_energy(self, tob_corrected=True, **kwargs):
         return load_dataset(self.__path, self.__fname, "/local/eunb", True)

@@ -3,6 +3,7 @@ from typing import Literal
 
 import numpy as np
 
+from AeViz.units.constants import constants as c
 from AeViz.utils.decorators.grid import create_profile_series, profile_grid
 from AeViz.utils.decorators.simulation import derive, sum_tob
 from AeViz.utils.files.file_utils import load_dataset
@@ -11,6 +12,7 @@ from AeViz.utils.files.file_utils import load_dataset
 class ProfilesData:
     def __init__(self, path, tob, radius, dr3, dim):
         self.__fname = "profiles_postprocessing.h5"
+        self.__full_path = None
         if isinstance(path, list):
             for pp in path:
                 if os.path.exists(os.path.join(pp, self.__fname)):
@@ -21,44 +23,50 @@ class ProfilesData:
             if os.path.exists(os.path.join(path, self.__fname)):
                 self.__full_path = os.path.join(path, self.__fname)
                 self.__path = path
-        if not hasattr(self, "__full_path"):
+        if self.__full_path is None:
             raise ValueError(
                 "Profiles not stored, please run the 'Supernova postprocessing'."
             )
         self.tob = tob
         self.__dim = dim
         self.__dV = dr3 * 4 * np.pi
-        self.__r = radius
-        self.__time = load_dataset(self.__path, self.__fname, "/time")
+        self.r = radius
+        self.time = load_dataset(self.__path, self.__fname, "/time", False)
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def density(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/rho_profile")
+    def density(self, tob_corrected=True, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/rho_profile", False)
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def rho(self, **kwargs):
+    def rho(self, tob_corrected=True, **kwargs):
         return self.density()
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def mass(self, **kwargs):
+    def mass(self, tob_corrected=True, **kwargs):
         m = self.density().data * self.__dV
-        m.set(name="mass_profile", label=r"$M$", limits=[0, 1], cmap="PuBu", log=False)
+        m.set(
+            name="mass_profile",
+            label=r"$M$",
+            limits=[0, 1],
+            cmap="PuBu",
+            log=False,
+        )
         return m
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def enclosed_mass(self, **kwargs):
+    def enclosed_mass(self, tob_corrected=True, **kwargs):
         m = np.cumsum(self.mass().data, axis=0)
         m.set(
             name="enclosed_mass_profile",
@@ -73,134 +81,186 @@ class ProfilesData:
     @derive
     @sum_tob
     @create_profile_series
-    def BV_frequency(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/BV_frequency")
+    def BV_frequency(self, tob_corrected=True, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/BV_frequency", False)
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def Rossby_number(self, follow_axis=True, **kwargs):
+    def Rossby_number(self, follow_axis=True, tob_corrected=True, **kwargs):
         if not follow_axis or self.__dim < 3:
-            return load_dataset(self.__path, self.__fname, "/Rossby_number")
-        else:
-            return load_dataset(self.__path, self.__fname, "/Rossby_axis_profile")
-
-    @profile_grid
-    @derive
-    @sum_tob
-    @create_profile_series
-    def Solberg_Hoiland(self, follow_axis=True, **kwargs):
-        if not follow_axis or self.__dim < 3:
-            return load_dataset(self.__path, self.__fname, "/Solberg_Hoiland_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/Rossby_number", False
+            )
         else:
             return load_dataset(
-                self.__path, self.__fname, "/Solberg_Hoiland_axis_profile"
+                self.__path, self.__fname, "/Rossby_axis_profile", False
             )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def Ye(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/Ye_profile")
+    def Solberg_Hoiland(self, follow_axis=True, tob_corrected=True, **kwargs):
+        if not follow_axis or self.__dim < 3:
+            return load_dataset(
+                self.__path, self.__fname, "/Solberg_Hoiland_profile", False
+            )
+        else:
+            return load_dataset(
+                self.__path,
+                self.__fname,
+                "/Solberg_Hoiland_axis_profile",
+                False,
+            )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def angular_momentum(self, comp: Literal["x", "y", "z", "tot"] = "x", **kwargs):
+    def Ye(self, tob_corrected=True, **kwargs):
+        return load_dataset(self.__path, self.__fname, "/Ye_profile", False)
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def angular_momentum(
+        self,
+        comp: Literal["x", "y", "z", "tot"] = "x",
+        tob_corrected=True,
+        **kwargs,
+    ):
         return load_dataset(
-            self.__path, self.__fname, f"/angular_momentum_{comp}_profile"
+            self.__path,
+            self.__fname,
+            f"/angular_momentum_{comp}_profile",
+            False,
         )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def convective_flux(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/convective_flux_profile")
-
-    @profile_grid
-    @derive
-    @sum_tob
-    @create_profile_series
-    def enstrophy(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/enstrophy_profile")
-
-    @profile_grid
-    @derive
-    @sum_tob
-    @create_profile_series
-    def entropy(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/entropy_profile")
-
-    @profile_grid
-    @derive
-    @sum_tob
-    @create_profile_series
-    def epicyclic_frequency(self, follow_axis=True, **kwargs):
-        if not follow_axis or self.__dim < 3:
-            return load_dataset(
-                self.__path, self.__fname, "/epicyclic_frequency_profile"
-            )
-        else:
-            return load_dataset(
-                self.__path, self.__fname, "/epicyclic_frequency_axis_profile"
-            )
-
-    @profile_grid
-    @derive
-    @sum_tob
-    @create_profile_series
-    def gas_pressure(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/gas_pressure_profile")
-
-    @profile_grid
-    @derive
-    @sum_tob
-    @create_profile_series
-    def gravitational_potential(self, **kwargs):
+    def convective_flux(self, tob_corrected=True, **kwargs):
         return load_dataset(
-            self.__path, self.__fname, "/gravitational_potential_profile"
+            self.__path, self.__fname, "/convective_flux_profile", False
         )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def inertia_moment(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/inertia_profile")
+    def enstrophy(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/enstrophy_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def internal_energy(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/internal_energy_profile")
+    def entropy(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/entropy_profile", False
+        )
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def epicyclic_frequency(
+        self, follow_axis=True, tob_corrected=True, **kwargs
+    ):
+        if not follow_axis or self.__dim < 3:
+            return load_dataset(
+                self.__path,
+                self.__fname,
+                "/epicyclic_frequency_profile",
+                False,
+            )
+        else:
+            return load_dataset(
+                self.__path,
+                self.__fname,
+                "/epicyclic_frequency_axis_profile",
+                False,
+            )
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def gas_pressure(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/gas_pressure_profile", False
+        )
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def gravitational_potential(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path,
+            self.__fname,
+            "/gravitational_potential_profile",
+            False,
+        )
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def inertia_moment(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/inertia_profile", False
+        )
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def internal_energy(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/internal_energy_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
     def magnetic_field(
-        self, comp: Literal["r", "theta", "phi", "tot"] = "tot", **kwargs
+        self,
+        comp: Literal["r", "theta", "phi", "tot"] = "tot",
+        tob_corrected=True,
+        **kwargs,
     ):
         if comp == "r":
             return load_dataset(
-                self.__path, self.__fname, "/magnetic_field_radial_profile"
+                self.__path,
+                self.__fname,
+                "/magnetic_field_radial_profile",
+                False,
             )
         elif comp == "theta":
             return load_dataset(
-                self.__path, self.__fname, "/magnetic_field_theta_profile"
+                self.__path,
+                self.__fname,
+                "/magnetic_field_theta_profile",
+                False,
             )
         elif comp == "phi":
             return load_dataset(
-                self.__path, self.__fname, "/magnetic_field_phi_profile"
+                self.__path, self.__fname, "/magnetic_field_phi_profile", False
             )
         elif comp == "tot":
             return load_dataset(
-                self.__path, self.__fname, "/magnetic_field_radial_profile"
+                self.__path,
+                self.__fname,
+                "/magnetic_field_radial_profile",
+                False,
             )
         raise ValueError("Component not available")
 
@@ -208,94 +268,146 @@ class ProfilesData:
     @derive
     @sum_tob
     @create_profile_series
-    def omega(self, follow_axis=True, **kwargs):
+    def alfven_velocity(
+        self,
+        tob_corrected=True,
+        **kwargs,
+    ):
+        v = np.sqrt(self.magnetic_field() ** 2 / self.density() / c.mu0)
+        v.set(
+            label=r"$\langle v_\mathrm{A}\rangle_\Omega$",
+            name="alfven_velocity_profile",
+            limits=[1e4, 1e7],
+            log=True,
+            cmap="gnuplot",
+        )
+        return v
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def omega(self, follow_axis=True, tob_corrected=True, **kwargs):
         if not follow_axis or self.__dim < 3:
-            return load_dataset(self.__path, self.__fname, "/omega_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/omega_profile", False
+            )
         else:
-            return load_dataset(self.__path, self.__fname, "/omega_axis_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/omega_axis_profile", False
+            )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def radial_velocity(self, **kwargs):
+    def radial_velocity(self, tob_corrected=True, **kwargs):
         if not "rms" in kwargs:
             kwargs.setdefault("rms", False)
         if kwargs["rms"]:
             return load_dataset(
-                self.__path, self.__fname, "/radial_velocity_rms_profile"
+                self.__path,
+                self.__fname,
+                "/radial_velocity_rms_profile",
+                False,
             )
         else:
-            return load_dataset(self.__path, self.__fname, "/radial_velocity_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/radial_velocity_profile", False
+            )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def theta_velocity(self, **kwargs):
+    def theta_velocity(self, tob_corrected=True, **kwargs):
         if not "rms" in kwargs:
             kwargs.setdefault("rms", False)
         if kwargs["rms"]:
             return load_dataset(
-                self.__path, self.__fname, "/theta_velocity_rms_profile"
+                self.__path, self.__fname, "/theta_velocity_rms_profile", False
             )
         else:
-            return load_dataset(self.__path, self.__fname, "/theta_velocity_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/theta_velocity_profile", False
+            )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def phi_velocity(self, **kwargs):
+    def phi_velocity(self, tob_corrected=True, **kwargs):
         if not "rms" in kwargs:
             kwargs.setdefault("rms", False)
         if kwargs["rms"]:
-            return load_dataset(self.__path, self.__fname, "/phi_velocity_rms_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/phi_velocity_rms_profile", False
+            )
         else:
-            return load_dataset(self.__path, self.__fname, "/phi_velocity_profile")
+            return load_dataset(
+                self.__path, self.__fname, "/phi_velocity_profile", False
+            )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def rotational_velocity(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/rotational_velocity_profile")
+    def rotational_velocity(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/rotational_velocity_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def residual_velocity(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/residual_velocity_profile")
+    def residual_velocity(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/residual_velocity_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
-    def soundspeed(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/soundspeed_profile")
+    def soundspeed(self, tob_corrected=True, **kwargs):
+        return load_dataset(
+            self.__path, self.__fname, "/soundspeed_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
     def temperature(self, **kwargs):
-        return load_dataset(self.__path, self.__fname, "/temperature_profile")
+        return load_dataset(
+            self.__path, self.__fname, "/temperature_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
     def vortensity(
-        self, comp: Literal["x", "y", "z", "magnitude"] = "magnitude", **kwargs
+        self,
+        comp: Literal["x", "y", "z", "magnitude"] = "magnitude",
+        tob_corrected=True,
+        **kwargs,
     ):
-        return load_dataset(self.__path, self.__fname, f"/vortensity_{comp}_profile")
+        return load_dataset(
+            self.__path, self.__fname, f"/vortensity_{comp}_profile", False
+        )
 
     @profile_grid
     @derive
     @sum_tob
     @create_profile_series
     def vorticity(
-        self, comp: Literal["x", "y", "z", "magnitude"] = "magnitude", **kwargs
+        self,
+        comp: Literal["x", "y", "z", "magnitude"] = "magnitude",
+        tob_corrected=True,
+        **kwargs,
     ):
-        return load_dataset(self.__path, self.__fname, f"/vorticity_{comp}_profile")
+        return load_dataset(
+            self.__path, self.__fname, f"/vorticity_{comp}_profile", False
+        )

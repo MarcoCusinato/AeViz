@@ -8,13 +8,22 @@ import numpy as np
 from AeViz.simulation.classes.pns_data import PNSData
 from AeViz.units import aerray, aeseries, u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
-from AeViz.utils.files.file_utils import find_column_changing_line, load_asd, load_file
+from AeViz.utils.files.file_utils import (
+    find_column_changing_line,
+    load_asd,
+    load_file,
+)
 from AeViz.utils.physics.GW_utils import GW_strain, gws_modes_coeff
 
 
 class GWsData:
     def __init__(
-        self, path: str, postprocessing_path: str, tob: aerray, dim: int, pns: PNSData
+        self,
+        path: str,
+        postprocessing_path: str,
+        tob: aerray,
+        dim: int,
+        pns: PNSData,
     ):
         self.__fname = "grw.dat"
         self.__post_fname = "GWs_postprocessing.h5"
@@ -22,6 +31,7 @@ class GWsData:
         self.__path = path
         self.__dim = dim
         self.__pns = pns
+        self.__full_pppath = None
         if isinstance(postprocessing_path, list):
             for pp in postprocessing_path:
                 if os.path.exists(os.path.join(pp, self.__post_fname)):
@@ -29,11 +39,13 @@ class GWsData:
                     self.__full_pppath = os.path.join(pp, self.__post_fname)
                     break
         else:
-            if os.path.exists(os.path.join(postprocessing_path, self.__post_fname)):
+            if os.path.exists(
+                os.path.join(postprocessing_path, self.__post_fname)
+            ):
                 self.__post_path = postprocessing_path
                 self.__full_pppath = os.path.join(pp, self.__post_fname)
 
-        self.__pp = bool(hasattr(self, "__full_pppath"))
+        self.__pp = not self.__full_pppath is None
         self.__gws = None
         self.__gwsdata = load_file(self.__path, self.__fname)[:-50, :]
         self.__gws_param = {
@@ -468,11 +480,13 @@ class GWsData:
             print("And also no spectrogram for you :'(\nごめんなさい")
             return None
         elif self.__dim == 2:
-            return self.__gws.get_polarisation(comp="all", dimensionless=dimless).stft(
-                window_size=window_size, scale_to=scale_to, **kwargs
-            )
+            return self.__gws.get_polarisation(
+                comp="all", dimensionless=dimless
+            ).stft(window_size=window_size, scale_to=scale_to, **kwargs)
         else:
-            pols = self.__gws.get_polarisation(comp="all", dimensionless=dimless)
+            pols = self.__gws.get_polarisation(
+                comp="all", dimensionless=dimless
+            )
             return [
                 h.stft(window_size=window_size, scale_to=scale_to, **kwargs)
                 for h in pols
@@ -508,7 +522,10 @@ class GWsData:
         md = gws_modes_coeff[mode]
         r = self.__pns.radius(rad="avg")
         m = self.__pns.mass()
-        x = m.data.to(u.Msun).value ** md["mexp"] / r.data.to(u.km).value ** md["rexp"]
+        x = (
+            m.data.to(u.Msun).value ** md["mexp"]
+            / r.data.to(u.km).value ** md["rexp"]
+        )
         if mode == "2g3_torres":
             rhoC = self.__profiles.density()
             pC = self.__profiles.gas_pressure()
