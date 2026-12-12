@@ -14,8 +14,8 @@ from AeViz.simulation.classes.profiles_data import ProfilesData
 from AeViz.simulation.classes.shock_data import ShockData
 from AeViz.simulation.mixins.SimulationBase import SimulationCore
 from AeViz.units import aerray, u
-from build.lib.AeViz.utils.decorators.grid import get_grid
-from build.lib.AeViz.utils.decorators.simulation import hdf_isopen, smooth
+from AeViz.utils.decorators.grid import get_grid
+from AeViz.utils.decorators.simulation import hdf_isopen, smooth
 
 
 class SupernovaMethods(SimulationCore):
