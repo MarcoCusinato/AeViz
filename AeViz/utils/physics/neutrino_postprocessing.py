@@ -69,7 +69,9 @@ def declare_neutrino_dictionary(dim: int, angles: list[int] | None = None):
         nu_spec["hdot_polcr"] = []
         nu_spec["l2pl"] = []
         nu_spec["l2cr"] = []
-    neutrino_dictionary = {nu: deepcopy(nu_spec) for nu in ("nue", "nua", "nux")}
+    neutrino_dictionary = {
+        nu: deepcopy(nu_spec) for nu in ("nue", "nua", "nux")
+    }
     neutrino_reduced_dictionary = {
         nu: deepcopy(nu_red_spec) for nu in ("nue", "nua", "nux")
     }
@@ -278,14 +280,22 @@ def neutrino_quantity_metadata(angles: list[int] | None = None) -> dict:
             for i in range(len(angles)):
                 meta[nu][f"Leq_{angl}"] = {
                     "name": f"equivalent_luminosity_{nu}_{angl}",
-                    "label": r"$L_{" + lb + r"}^{\rm eq," + str(angl) + r"^\circ}$",
+                    "label": r"$L_{"
+                    + lb
+                    + r"}^{\rm eq,"
+                    + str(angl)
+                    + r"^\circ}$",
                     "limits": [0, 1e53],
                     "cmap": "inferno",
                     "log": False,
                 }
                 meta[nu][f"Llab_{angl}"] = {
                     "name": f"lab_luminosity_polar_{nu}_{angl}",
-                    "label": r"$L_{" + lb + r"}^{\rm lab," + str(angl) + r"^\circ}$",
+                    "label": r"$L_{"
+                    + lb
+                    + r"}^{\rm lab,"
+                    + str(angl)
+                    + r"^\circ}$",
                     "limits": [0, 1e53],
                     "cmap": "inferno",
                     "log": False,
@@ -394,7 +404,8 @@ def __full_neutrino_output(
     )
     Lnu_lab_frame = simulation.labframe_neutrino_fluxes(file_name)
     Lnu_lab_frame = [
-        Lnu_lab_frame[i] * simulation.grid.radius[index500] ** 2 for i in range(3)
+        Lnu_lab_frame[i] * simulation.grid.radius[index500] ** 2
+        for i in range(3)
     ]
     for inu, nu in enumerate(["nue", "nua", "nux"]):
         lumlab = (
@@ -409,8 +420,12 @@ def __full_neutrino_output(
             neutrino_dictionary[nu]["Llab_avg"].append(
                 (4 * np.pi * lnu).to(u.erg / u.s)
             )
-            neutrino_dictionary[nu]["Elab_avg"].append((lnu / num_nu).to(u.MeV))
-            neutrino_dictionary[nu]["E2lab_avg"].append((l2nu / num_nu).to(u.MeV**2))
+            neutrino_dictionary[nu]["Elab_avg"].append(
+                (lnu / num_nu).to(u.MeV)
+            )
+            neutrino_dictionary[nu]["E2lab_avg"].append(
+                (l2nu / num_nu).to(u.MeV**2)
+            )
         else:
             angle = 0
             for it in indexTheta:
@@ -422,7 +437,9 @@ def __full_neutrino_output(
                         (lnu[indexPhi, it] / num_nu[indexPhi, it]).to(u.MeV)
                     )
                     neutrino_dictionary[nu][f"E2lab_{angle}"].append(
-                        (l2nu[indexPhi, it] / num_nu[indexPhi, it]).to(u.MeV**2)
+                        (l2nu[indexPhi, it] / num_nu[indexPhi, it]).to(
+                            u.MeV**2
+                        )
                     )
                 else:
                     neutrino_dictionary[nu][f"Llab_{angle}"].append(
@@ -439,7 +456,9 @@ def __full_neutrino_output(
             lnu *= dOmega
             l2nu *= dOmega
             j1, j2, j3 = indicesThetaAvg
-            neutrino_dictionary[nu]["Llab_avg"].append(np.nansum(lnu).to(u.erg / u.s))
+            neutrino_dictionary[nu]["Llab_avg"].append(
+                np.nansum(lnu).to(u.erg / u.s)
+            )
             neutrino_dictionary[nu]["Elab_avg"].append(
                 (np.nansum(lnu) / np.nansum(num_nu)).to(u.MeV)
             )
@@ -447,15 +466,22 @@ def __full_neutrino_output(
                 (np.nansum(l2nu) / np.nansum(num_nu)).to(u.MeV**2)
             )
             neutrino_dictionary[nu]["Llab_pol"].append(
-                (4 * np.pi * np.nansum(lnu[..., :j1]) / np.nansum(dOmega[..., :j1])).to(
-                    u.erg / u.s
-                )
+                (
+                    4
+                    * np.pi
+                    * np.nansum(lnu[..., :j1])
+                    / np.nansum(dOmega[..., :j1])
+                ).to(u.erg / u.s)
             )
             neutrino_dictionary[nu]["Elab_pol"].append(
-                (np.nansum(lnu[..., :j1]) / np.nansum(num_nu[..., :j1])).to(u.MeV)
+                (np.nansum(lnu[..., :j1]) / np.nansum(num_nu[..., :j1])).to(
+                    u.MeV
+                )
             )
             neutrino_dictionary[nu]["E2lab_pol"].append(
-                (np.nansum(l2nu[..., :j1]) / np.nansum(num_nu[..., :j1])).to(u.MeV**2)
+                (np.nansum(l2nu[..., :j1]) / np.nansum(num_nu[..., :j1])).to(
+                    u.MeV**2
+                )
             )
             neutrino_dictionary[nu]["Llab_eq"].append(
                 (
@@ -466,12 +492,14 @@ def __full_neutrino_output(
                 ).to(u.erg / u.s)
             )
             neutrino_dictionary[nu]["Elab_eq"].append(
-                (np.nansum(lnu[..., j2:j3]) / np.nansum(num_nu[..., j2:j3])).to(u.MeV)
+                (
+                    np.nansum(lnu[..., j2:j3]) / np.nansum(num_nu[..., j2:j3])
+                ).to(u.MeV)
             )
             neutrino_dictionary[nu]["E2lab_eq"].append(
-                (np.nansum(l2nu[..., j2:j3]) / np.nansum(num_nu[..., j2:j3])).to(
-                    u.MeV**2
-                )
+                (
+                    np.nansum(l2nu[..., j2:j3]) / np.nansum(num_nu[..., j2:j3])
+                ).to(u.MeV**2)
             )
             __compute_kick_ang_mom(
                 neutrino_dictionary[nu],
@@ -511,7 +539,9 @@ def __reduced_neutrino_output(
         if indexPhi is not None:
             lum = lum[indexPhi, :, :]
         if indexTheta is None:
-            neutrino_dictionary[fl]["Leq"].append(equivalent_factor * lum[index500])
+            neutrino_dictionary[fl]["Leq"].append(
+                equivalent_factor * lum[index500]
+            )
         else:
             angle = 0
             for it in indexTheta:
@@ -535,8 +565,12 @@ def __compute_neutrino_contribution_gws_3D(
     gwpleq = (2 * c.G / (c.c**4) * np.nansum(weq[0] * neuflux)).to(u.cm / u.s)
     gwcreq = (2 * c.G / (c.c**4) * np.nansum(weq[1] * neuflux)).to(u.cm / u.s)
 
-    gwplpol = (2 * c.G / (c.c**4) * np.nansum(wpol[0] * neuflux)).to(u.cm / u.s)
-    gwcrpol = (2 * c.G / (c.c**4) * np.nansum(wpol[1] * neuflux)).to(u.cm / u.s)
+    gwplpol = (2 * c.G / (c.c**4) * np.nansum(wpol[0] * neuflux)).to(
+        u.cm / u.s
+    )
+    gwcrpol = (2 * c.G / (c.c**4) * np.nansum(wpol[1] * neuflux)).to(
+        u.cm / u.s
+    )
 
     l2pl = np.nansum(dOmega_obs * (wtd[0] * neuflux[None, None, ...]) ** 2)
     l2cr = np.nansum(dOmega_obs * (wtd[1] * neuflux[None, None, ...]) ** 2)
@@ -552,7 +586,8 @@ def __compute_kick_ang_mom(
     r500: aerray,
 ):
     nufluxes = nufluxes * dOmega[..., None]
-    ## taking only the radial flux since we are far enogh and the neutrinos are free-streaming
+    ## taking only the radial flux since we are far enogh and the
+    ## neutrinos are free-streaming
     fx, fy, fz = simulation.grid.spherical_to_cartesian(
         nufluxes[..., 0][..., None],
         np.zeros_like(nufluxes[..., 0][..., None]),
@@ -659,5 +694,7 @@ def build_obs_grid(nalpha: int):
     beta = (np.arange(int(nalpha / 2)) + 0.5) * dangle
     alpha = (np.arange(int(nalpha)) + 0.5) * dangle
     beta_sinb = np.sin(beta)[None, :, None, None] * dangle
-    dOmega_obs = (np.ones(int(nalpha))[:, None, None, None] * dangle) * beta_sinb
+    dOmega_obs = (
+        np.ones(int(nalpha))[:, None, None, None] * dangle
+    ) * beta_sinb
     return dOmega_obs, alpha, beta

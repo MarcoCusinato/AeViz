@@ -97,7 +97,8 @@ class GWstrain:
 
         if strain_units == u.dimensionless_unscaled and distance is None:
             raise TypeError(
-                "The strain cannot be dimensionless if no distance is provided."
+                "The strain cannot be dimensionless if no"
+                " distance is provided."
             )
         self.distance = distance
         if data.shape[1] == 2:
@@ -973,7 +974,8 @@ class GWstrain:
         Computes the SNR for the given detector asd.
         The SNR is computed as
         ..math::
-            \mathcal{\rho} = \sqrt{\int\mathrm{d}\ln f \frac{h_{\rm char}^2}{f ASD^2}}
+            \mathcal{\rho} = \sqrt{\int\mathrm{d}\ln f
+            \frac{h_{\rm char}^2}{f ASD^2}}
         Parameters
         ----------
         detector : str, optional
@@ -1000,7 +1002,8 @@ class GWstrain:
 
         if not self.is_detrended:
             warnings.warn(
-                "The strain is not detrended, this may cause the SNR to be larger."
+                "The strain is not detrended, this may cause the SNR"
+                " to be larger."
             )
         if not hasattr(self, "hchar_eq_ene"):
             self.compute_characteristic_strain()

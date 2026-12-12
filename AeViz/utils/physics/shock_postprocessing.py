@@ -708,9 +708,9 @@ def compute_shock_postprocessing(
         shockmask = r <= shockr[..., None]
         idx_shock = np.argmax(r >= shockr[..., None], axis=-1)
     dmass = (simulation.rho(file_name) * dV).to(u.M_sun)
-    mhd_ene = simulation.MHD_energy(file_name) + 2 * simulation.gravitational_energy(
+    mhd_ene = simulation.MHD_energy(
         file_name
-    )
+    ) + 2 * simulation.gravitational_energy(file_name)
     unbound_mask = (
         (mhd_ene > 0)
         & (simulation.cell.radius(simulation.ghost) < 1e11)
@@ -800,7 +800,9 @@ def __compute_1D_global_local_quantities(
 
     ## add the global variables
     shock_dictionary["global"]["mass"].append(np.nansum(dmass[shock_mask]))
-    shock_dictionary["global"]["mass_unb"].append(np.nansum(dmass[unbound_mask]))
+    shock_dictionary["global"]["mass_unb"].append(
+        np.nansum(dmass[unbound_mask])
+    )
     shock_dictionary["global"]["rmax"].append(np.nanmax(shock_radius))
     shock_dictionary["global"]["rmin"].append(np.nanmin(shock_radius))
     shock_dictionary["global"]["ravg"].append(
@@ -816,9 +818,13 @@ def __compute_1D_global_local_quantities(
         np.nansum(0.5 * dmass[unbound_mask] * vr[unbound_mask] ** 2).to(u.erg)
     )
     shock_dictionary["global"]["eg"].append(np.nansum(grav_en[shock_mask]))
-    shock_dictionary["global"]["eg_unb"].append(np.nansum(grav_en[unbound_mask]))
+    shock_dictionary["global"]["eg_unb"].append(
+        np.nansum(grav_en[unbound_mask])
+    )
     shock_dictionary["global"]["ei"].append(np.nansum(int_en[shock_mask]))
-    shock_dictionary["global"]["ei_unb"].append(np.nansum(int_en[unbound_mask]))
+    shock_dictionary["global"]["ei_unb"].append(
+        np.nansum(int_en[unbound_mask])
+    )
     shock_dictionary["global"]["nu_heat"].append(
         np.nansum(nu_heat[shock_mask] * dV[shock_mask])
     )
@@ -844,20 +850,30 @@ def __compute_1D_global_local_quantities(
     ## add variables at the surface
     shock_dictionary["local"]["r"].append(shock_radius[..., None])
     if simulation.dim == 1:
-        shock_dictionary["local"]["m"].append(shock_dictionary["global"]["mass"][-1])
+        shock_dictionary["local"]["m"].append(
+            shock_dictionary["global"]["mass"][-1]
+        )
         shock_dictionary["local"]["m_unb"].append(
             shock_dictionary["global"]["mass_unb"][-1]
         )
-        shock_dictionary["local"]["eunb"].append(shock_dictionary["global"]["eunb"][-1])
-        shock_dictionary["local"]["ei"].append(shock_dictionary["global"]["ei"][-1])
+        shock_dictionary["local"]["eunb"].append(
+            shock_dictionary["global"]["eunb"][-1]
+        )
+        shock_dictionary["local"]["ei"].append(
+            shock_dictionary["global"]["ei"][-1]
+        )
         shock_dictionary["local"]["ei_unb"].append(
             shock_dictionary["global"]["ei_unb"][-1]
         )
-        shock_dictionary["local"]["er"].append(shock_dictionary["global"]["er"][-1])
+        shock_dictionary["local"]["er"].append(
+            shock_dictionary["global"]["er"][-1]
+        )
         shock_dictionary["local"]["er_unb"].append(
             shock_dictionary["global"]["er_unb"][-1]
         )
-        shock_dictionary["local"]["eg"].append(shock_dictionary["global"]["eg"][-1])
+        shock_dictionary["local"]["eg"].append(
+            shock_dictionary["global"]["eg"][-1]
+        )
         shock_dictionary["local"]["eg_unb"].append(
             shock_dictionary["global"]["eg_unb"][-1]
         )
@@ -883,7 +899,9 @@ def __compute_1D_global_local_quantities(
             np.nansum(np.where(unbound_mask, dmass, 0), axis=-1)[..., None]
         )
         shock_dictionary["local"]["eunb"].append(
-            np.nansum(np.where(unbound_mask, mhd_ene * dV, 0), axis=-1)[..., None]
+            np.nansum(np.where(unbound_mask, mhd_ene * dV, 0), axis=-1)[
+                ..., None
+            ]
         )
         shock_dictionary["local"]["ei"].append(
             np.nancumsum(int_en, axis=-1)[itheta, indx_shock][..., None]
@@ -892,7 +910,9 @@ def __compute_1D_global_local_quantities(
             np.nansum(np.where(unbound_mask, int_en, 0), axis=-1)[..., None]
         )
         shock_dictionary["local"]["er"].append(
-            np.nancumsum(0.5 * dmass * vr**2, axis=-1)[itheta, indx_shock][..., None]
+            np.nancumsum(0.5 * dmass * vr**2, axis=-1)[itheta, indx_shock][
+                ..., None
+            ]
         )
         shock_dictionary["local"]["er_unb"].append(
             np.nansum(np.where(unbound_mask, 0.5 * dmass * vr**2, 0), axis=-1)[
@@ -909,7 +929,9 @@ def __compute_1D_global_local_quantities(
             np.nancumsum(nu_heat * dV, axis=-1)[itheta, indx_shock][..., None]
         )
         shock_dictionary["local"]["nu_heat_unb"].append(
-            np.nansum(np.where(unbound_mask, nu_heat * dV, 0), axis=-1)[..., None]
+            np.nansum(np.where(unbound_mask, nu_heat * dV, 0), axis=-1)[
+                ..., None
+            ]
         )
     elif simulation.dim == 3:
         itheta = np.arange(vr.shape[1])[None, :]
@@ -921,7 +943,9 @@ def __compute_1D_global_local_quantities(
             np.nansum(np.where(unbound_mask, dmass, 0), axis=-1)[..., None]
         )
         shock_dictionary["local"]["eunb"].append(
-            np.nansum(np.where(unbound_mask, mhd_ene * dV, 0), axis=-1)[..., None]
+            np.nansum(np.where(unbound_mask, mhd_ene * dV, 0), axis=-1)[
+                ..., None
+            ]
         )
         shock_dictionary["local"]["ei"].append(
             np.nancumsum(int_en, axis=-1)[iphi, itheta, indx_shock][..., None]
@@ -930,9 +954,9 @@ def __compute_1D_global_local_quantities(
             np.nansum(np.where(unbound_mask, int_en, 0), axis=-1)[..., None]
         )
         shock_dictionary["local"]["er"].append(
-            np.nancumsum(0.5 * dmass * vr**2, axis=-1)[iphi, itheta, indx_shock][
-                ..., None
-            ]
+            np.nancumsum(0.5 * dmass * vr**2, axis=-1)[
+                iphi, itheta, indx_shock
+            ][..., None]
         )
         shock_dictionary["local"]["er_unb"].append(
             np.nansum(np.where(unbound_mask, 0.5 * dmass * vr**2, 0), axis=-1)[
@@ -946,10 +970,14 @@ def __compute_1D_global_local_quantities(
             np.nansum(np.where(unbound_mask, grav_en, 0), axis=-1)[..., None]
         )
         shock_dictionary["local"]["nu_heat"].append(
-            np.nancumsum(nu_heat * dV, axis=-1)[iphi, itheta, indx_shock][..., None]
+            np.nancumsum(nu_heat * dV, axis=-1)[iphi, itheta, indx_shock][
+                ..., None
+            ]
         )
         shock_dictionary["local"]["nu_heat_unb"].append(
-            np.nansum(np.where(unbound_mask, nu_heat * dV, 0), axis=-1)[..., None]
+            np.nansum(np.where(unbound_mask, nu_heat * dV, 0), axis=-1)[
+                ..., None
+            ]
         )
 
 
@@ -1079,9 +1107,15 @@ def __compute_2D_global_local_quantities(
         shock_dictionary["global"]["ebr"].append(np.nansum(ebr[shock_mask]))
         shock_dictionary["global"]["ebt"].append(np.nansum(ebt[shock_mask]))
         shock_dictionary["global"]["ebp"].append(np.nansum(ebp[shock_mask]))
-        shock_dictionary["global"]["ebr_unb"].append(np.nansum(ebr[unbound_mask]))
-        shock_dictionary["global"]["ebt_unb"].append(np.nansum(ebt[unbound_mask]))
-        shock_dictionary["global"]["ebp_unb"].append(np.nansum(ebp[unbound_mask]))
+        shock_dictionary["global"]["ebr_unb"].append(
+            np.nansum(ebr[unbound_mask])
+        )
+        shock_dictionary["global"]["ebt_unb"].append(
+            np.nansum(ebt[unbound_mask])
+        )
+        shock_dictionary["global"]["ebp_unb"].append(
+            np.nansum(ebp[unbound_mask])
+        )
         shock_dictionary["local"]["ebr_unb"].append(
             np.nansum(np.where(unbound_mask, ebr, 0), axis=-1)[..., None]
         )
@@ -1195,7 +1229,11 @@ def __compute_3D_global_local_quantities(
             * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
         )
     else:
-        X_perp = X - np.tensordot(n, X, axes=(0, 0))[None, ...] * n[:, None, None, None]
+        X_perp = (
+            X
+            - np.tensordot(n, X, axes=(0, 0))[None, ...]
+            * n[:, None, None, None]
+        )
         R = np.linalg.norm(X_perp, axis=0) + 1e-12
         mask = (R > simulation.grid.radius[0].value) & (shock_mask)
         e_R = X_perp / (R)
@@ -1216,7 +1254,11 @@ def __compute_3D_global_local_quantities(
             * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
         )
     else:
-        X_perp = X - np.tensordot(n, X, axes=(0, 0))[None, ...] * n[:, None, None, None]
+        X_perp = (
+            X
+            - np.tensordot(n, X, axes=(0, 0))[None, ...]
+            * n[:, None, None, None]
+        )
         R_unb = np.linalg.norm(X_perp, axis=0) + 1e-12
         unb_mask = (R > simulation.grid.radius[0].value) & (unbound_mask)
         e_R = X_perp / (R_unb)
@@ -1225,10 +1267,16 @@ def __compute_3D_global_local_quantities(
         vx, vy, vz = simulation.grid.spherical_to_cartesian(vr, vt, vp)
         v = np.array([vx.value, vy.value, vz.value])
         vrot_unb = np.nansum(v * e_rot_unb, axis=0)
-        vturb_unb = np.nansum((v - vrot_unb * e_rot_unb) ** 2, axis=0) * vel_unit**2
+        vturb_unb = (
+            np.nansum((v - vrot_unb * e_rot_unb) ** 2, axis=0) * vel_unit**2
+        )
         vrot_unb = vrot_unb * vel_unit
     R = R if isinstance(R, aerray) else R * simulation.grid.radius.unit
-    R_unb = R_unb if isinstance(R_unb, aerray) else R_unb * simulation.grid.radius.unit
+    R_unb = (
+        R_unb
+        if isinstance(R_unb, aerray)
+        else R_unb * simulation.grid.radius.unit
+    )
     shock_dictionary["global"]["I"].append(
         np.nansum((dmass.to(u.g) * R**2)[shock_mask])
     )
@@ -1273,7 +1321,9 @@ def __compute_3D_global_local_quantities(
             bx, by, bz = simulation.grid.spherical_to_cartesian(br, bt, bp)
             b = np.array([bx.value, by.value, bz.value])
             btor = np.nansum(b * e_rot_unb, axis=0)
-            bpol = np.sqrt(np.nansum((b - btor * e_rot_unb) ** 2, axis=0)) * bunit
+            bpol = (
+                np.sqrt(np.nansum((b - btor * e_rot_unb) ** 2, axis=0)) * bunit
+            )
             btor = btor * bunit
         shock_dictionary["global"]["ebpol_unb"].append(
             np.nansum(0.5 * (bpol**2 * dV)[unb_mask]) / c.mu0

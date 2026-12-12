@@ -581,10 +581,16 @@ def __compute_1D_global_local_quantities(
         simulation.grid.radii_angular_average(innercore_radius)
     )
     innercore_dictionary["global"]["er"].append(
-        np.nansum(0.5 * dmass[innercore_mask] * vr[innercore_mask] ** 2).to(u.erg)
+        np.nansum(0.5 * dmass[innercore_mask] * vr[innercore_mask] ** 2).to(
+            u.erg
+        )
     )
-    innercore_dictionary["global"]["eg"].append(np.nansum(grav_en[innercore_mask]))
-    innercore_dictionary["global"]["ei"].append(np.nansum(int_en[innercore_mask]))
+    innercore_dictionary["global"]["eg"].append(
+        np.nansum(grav_en[innercore_mask])
+    )
+    innercore_dictionary["global"]["ei"].append(
+        np.nansum(int_en[innercore_mask])
+    )
     innercore_dictionary["global"]["yeavg"].append(
         np.nansum(ye[innercore_mask] * dmass[innercore_mask]) / mass
     )
@@ -615,15 +621,21 @@ def __compute_1D_global_local_quantities(
         )
     elif simulation.dim == 2:
         itheta = np.arange(p.shape[0])
-        innercore_dictionary["local"]["s"].append(s[itheta, indx_innercore][..., None])
+        innercore_dictionary["local"]["s"].append(
+            s[itheta, indx_innercore][..., None]
+        )
         innercore_dictionary["local"]["rho"].append(
             rho[itheta, indx_innercore][..., None]
         )
         innercore_dictionary["local"]["ye"].append(
             ye[itheta, indx_innercore][..., None]
         )
-        innercore_dictionary["local"]["t"].append(t[itheta, indx_innercore][..., None])
-        innercore_dictionary["local"]["p"].append(p[itheta, indx_innercore][..., None])
+        innercore_dictionary["local"]["t"].append(
+            t[itheta, indx_innercore][..., None]
+        )
+        innercore_dictionary["local"]["p"].append(
+            p[itheta, indx_innercore][..., None]
+        )
         innercore_dictionary["local"]["vr"].append(
             vr[itheta, indx_innercore][..., None]
         )
@@ -661,7 +673,9 @@ def __compute_1D_global_local_quantities(
             mflux[iphi, itheta, indx_innercore][..., None]
         )
         innercore_dictionary["local"]["m"].append(
-            np.nancumsum(dmass, axis=-1)[iphi, itheta, indx_innercore][..., None]
+            np.nancumsum(dmass, axis=-1)[iphi, itheta, indx_innercore][
+                ..., None
+            ]
         )
         innercore_dictionary["global"]["mflux"].append(
             np.nansum(mflux[iphi, itheta, indx_innercore] * dOmega)
@@ -713,10 +727,14 @@ def __compute_2D_global_local_quantities(
     jz = np.nansum(Lz[innercore_mask])
     jtot = np.sqrt(jx**2 + jy**2 + jz**2)
     innercore_dictionary["global"]["et"].append(
-        np.nansum(0.5 * dmass[innercore_mask] * vth[innercore_mask] ** 2).to(u.erg)
+        np.nansum(0.5 * dmass[innercore_mask] * vth[innercore_mask] ** 2).to(
+            u.erg
+        )
     )
     innercore_dictionary["global"]["ep"].append(
-        np.nansum(0.5 * dmass[innercore_mask] * vph[innercore_mask] ** 2).to(u.erg)
+        np.nansum(0.5 * dmass[innercore_mask] * vph[innercore_mask] ** 2).to(
+            u.erg
+        )
     )
     innercore_dictionary["global"]["jx"].append(jx)
     innercore_dictionary["global"]["jy"].append(jy)
@@ -787,15 +805,23 @@ def __compute_2D_global_local_quantities(
                 )[..., None]
             )
         innercore_dictionary["global"]["ebr"].append(
-            np.nansum(0.5 * br[innercore_mask] ** 2 * dV[innercore_mask] / c.mu0)
+            np.nansum(
+                0.5 * br[innercore_mask] ** 2 * dV[innercore_mask] / c.mu0
+            )
         )
         innercore_dictionary["global"]["ebt"].append(
-            np.nansum(0.5 * bt[innercore_mask] ** 2 * dV[innercore_mask] / c.mu0)
+            np.nansum(
+                0.5 * bt[innercore_mask] ** 2 * dV[innercore_mask] / c.mu0
+            )
         )
         innercore_dictionary["global"]["ebp"].append(
-            np.nansum(0.5 * bp[innercore_mask] ** 2 * dV[innercore_mask] / c.mu0)
+            np.nansum(
+                0.5 * bp[innercore_mask] ** 2 * dV[innercore_mask] / c.mu0
+            )
         )
-        innercore_dictionary["global"]["bmax"].append(np.nanmax(btot[innercore_mask]))
+        innercore_dictionary["global"]["bmax"].append(
+            np.nanmax(btot[innercore_mask])
+        )
         innercore_dictionary["global"]["bavg"].append(
             np.nansum(btot[innercore_mask] * dmass[innercore_mask])
             / innercore_dictionary["global"]["mass"][-1]
@@ -867,7 +893,11 @@ def __compute_3D_global_local_quantities(
             * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
         )
     else:
-        X_perp = X - np.tensordot(n, X, axes=(0, 0))[None, ...] * n[:, None, None, None]
+        X_perp = (
+            X
+            - np.tensordot(n, X, axes=(0, 0))[None, ...]
+            * n[:, None, None, None]
+        )
         R = np.linalg.norm(X_perp, axis=0) + 1e-12
         mask = (R > simulation.grid.radius[0].value) & (innercore_mask)
         e_R = X_perp / (R)

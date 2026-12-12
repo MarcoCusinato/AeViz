@@ -514,7 +514,15 @@ def compute_PNS_postprocessing(
         idx_pns = np.argmax(r >= PNSr[..., None], axis=-1)
     dmass = (simulation.rho(file_name) * dV).to(u.M_sun)
     __compute_1D_global_local_quantities(
-        PNS_dictionary, simulation, file_name, dV, dOmega, PNSmask, idx_pns, PNSr, dmass
+        PNS_dictionary,
+        simulation,
+        file_name,
+        dV,
+        dOmega,
+        PNSmask,
+        idx_pns,
+        PNSr,
+        dmass,
     )
     if simulation.dim > 1:
         __compute_2D_global_local_quantities(
@@ -614,7 +622,9 @@ def __compute_1D_global_local_quantities(
         PNS_dictionary["local"]["vr"].append(vr[indx_pns])
         PNS_dictionary["local"]["mflux"].append(mflux[indx_pns])
         PNS_dictionary["local"]["m"].append(mass)
-        PNS_dictionary["global"]["mflux"].append(np.nansum(mflux[indx_pns] * dOmega))
+        PNS_dictionary["global"]["mflux"].append(
+            np.nansum(mflux[indx_pns] * dOmega)
+        )
         rperp2 = simulation.cell.radius(simulation.ghost) ** 2
         PNS_dictionary["global"]["I"].append(
             np.nansum((dmass.to(u.g) * rperp2)[PNS_mask])
@@ -626,7 +636,9 @@ def __compute_1D_global_local_quantities(
         PNS_dictionary["local"]["t"].append(t[itheta, indx_pns][..., None])
         PNS_dictionary["local"]["p"].append(p[itheta, indx_pns][..., None])
         PNS_dictionary["local"]["vr"].append(vr[itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["mflux"].append(mflux[itheta, indx_pns][..., None])
+        PNS_dictionary["local"]["mflux"].append(
+            mflux[itheta, indx_pns][..., None]
+        )
         PNS_dictionary["local"]["m"].append(
             np.nancumsum(dmass, axis=-1)[itheta, indx_pns][..., None]
         )
@@ -636,11 +648,21 @@ def __compute_1D_global_local_quantities(
     elif simulation.dim == 3:
         itheta = np.arange(p.shape[1])[None, :]
         iphi = np.arange(p.shape[0])[:, None]
-        PNS_dictionary["local"]["s"].append(s[iphi, itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["ye"].append(ye[iphi, itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["t"].append(t[iphi, itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["p"].append(p[iphi, itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["vr"].append(vr[iphi, itheta, indx_pns][..., None])
+        PNS_dictionary["local"]["s"].append(
+            s[iphi, itheta, indx_pns][..., None]
+        )
+        PNS_dictionary["local"]["ye"].append(
+            ye[iphi, itheta, indx_pns][..., None]
+        )
+        PNS_dictionary["local"]["t"].append(
+            t[iphi, itheta, indx_pns][..., None]
+        )
+        PNS_dictionary["local"]["p"].append(
+            p[iphi, itheta, indx_pns][..., None]
+        )
+        PNS_dictionary["local"]["vr"].append(
+            vr[iphi, itheta, indx_pns][..., None]
+        )
         PNS_dictionary["local"]["mflux"].append(
             mflux[iphi, itheta, indx_pns][..., None]
         )
@@ -704,9 +726,9 @@ def __compute_2D_global_local_quantities(
     while radius.ndim < PNS_mask.ndim:
         radius = radius[None, :]
     kick_mask = np.logical_not(PNS_mask) & (radius <= 1e10)
-    vkickz = (-np.nansum(pz[kick_mask]) / PNS_dictionary["global"]["mass"][-1]).to(
-        u.cm / u.s
-    )
+    vkickz = (
+        -np.nansum(pz[kick_mask]) / PNS_dictionary["global"]["mass"][-1]
+    ).to(u.cm / u.s)
     PNS_dictionary["global"]["et"].append(
         np.nansum(0.5 * dmass[PNS_mask] * vth[PNS_mask] ** 2).to(u.erg)
     )
@@ -734,33 +756,50 @@ def __compute_2D_global_local_quantities(
             np.nansum((dmass.to(u.g) * rperp2)[PNS_mask])[..., None]
         )
     elif simulation.dim == 3:
-        vkickx = (-np.nansum(px[kick_mask]) / PNS_dictionary["global"]["mass"][-1]).to(
-            u.cm / u.s
-        )
-        vkicky = (-np.nansum(py[kick_mask]) / PNS_dictionary["global"]["mass"][-1]).to(
-            u.cm / u.s
-        )
+        vkickx = (
+            -np.nansum(px[kick_mask]) / PNS_dictionary["global"]["mass"][-1]
+        ).to(u.cm / u.s)
+        vkicky = (
+            -np.nansum(py[kick_mask]) / PNS_dictionary["global"]["mass"][-1]
+        ).to(u.cm / u.s)
         iphi = np.arange(vth.shape[0])[:, None]
         itheta = np.arange(vth.shape[1])[None, :]
-        PNS_dictionary["local"]["vt"].append(vth[iphi, itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["vp"].append(vph[iphi, itheta, indx_pns][..., None])
+        PNS_dictionary["local"]["vt"].append(
+            vth[iphi, itheta, indx_pns][..., None]
+        )
+        PNS_dictionary["local"]["vp"].append(
+            vph[iphi, itheta, indx_pns][..., None]
+        )
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name, comp="all")
         btot = np.sqrt(br**2 + bt**2 + bp**2)
         p = simulation.gas_pressure(file_name)
         if simulation.dim == 2:
-            PNS_dictionary["local"]["br"].append(br[itheta, indx_pns][..., None])
-            PNS_dictionary["local"]["bt"].append(bt[itheta, indx_pns][..., None])
-            PNS_dictionary["local"]["bp"].append(bp[itheta, indx_pns][..., None])
+            PNS_dictionary["local"]["br"].append(
+                br[itheta, indx_pns][..., None]
+            )
+            PNS_dictionary["local"]["bt"].append(
+                bt[itheta, indx_pns][..., None]
+            )
+            PNS_dictionary["local"]["bp"].append(
+                bp[itheta, indx_pns][..., None]
+            )
             PNS_dictionary["local"]["beta"].append(
-                (p[itheta, indx_pns] / (0.5 * btot[itheta, indx_pns] ** 2 / c.mu0))[
-                    ..., None
-                ]
+                (
+                    p[itheta, indx_pns]
+                    / (0.5 * btot[itheta, indx_pns] ** 2 / c.mu0)
+                )[..., None]
             )
         elif simulation.dim == 3:
-            PNS_dictionary["local"]["br"].append(br[iphi, itheta, indx_pns][..., None])
-            PNS_dictionary["local"]["bt"].append(bt[iphi, itheta, indx_pns][..., None])
-            PNS_dictionary["local"]["bp"].append(bp[iphi, itheta, indx_pns][..., None])
+            PNS_dictionary["local"]["br"].append(
+                br[iphi, itheta, indx_pns][..., None]
+            )
+            PNS_dictionary["local"]["bt"].append(
+                bt[iphi, itheta, indx_pns][..., None]
+            )
+            PNS_dictionary["local"]["bp"].append(
+                bp[iphi, itheta, indx_pns][..., None]
+            )
             PNS_dictionary["local"]["beta"].append(
                 (
                     p[iphi, itheta, indx_pns]
@@ -831,13 +870,16 @@ def __compute_3D_global_local_quantities(
     X = simulation.grid.cartesian_grid()
     x, y, z = X[0] * u.cm, X[1] * u.cm, X[2] * u.cm
     PNS_dictionary["global"]["cmass_x"].append(
-        np.nansum(x[PNS_mask] * dmass[PNS_mask]) / PNS_dictionary["global"]["mass"][-1]
+        np.nansum(x[PNS_mask] * dmass[PNS_mask])
+        / PNS_dictionary["global"]["mass"][-1]
     )
     PNS_dictionary["global"]["cmass_y"].append(
-        np.nansum(y[PNS_mask] * dmass[PNS_mask]) / PNS_dictionary["global"]["mass"][-1]
+        np.nansum(y[PNS_mask] * dmass[PNS_mask])
+        / PNS_dictionary["global"]["mass"][-1]
     )
     PNS_dictionary["global"]["cmass_z"].append(
-        np.nansum(z[PNS_mask] * dmass[PNS_mask]) / PNS_dictionary["global"]["mass"][-1]
+        np.nansum(z[PNS_mask] * dmass[PNS_mask])
+        / PNS_dictionary["global"]["mass"][-1]
     )
     if n[2] >= 0.995:
         vrot = vp
@@ -849,7 +891,11 @@ def __compute_3D_global_local_quantities(
             * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
         )
     else:
-        X_perp = X - np.tensordot(n, X, axes=(0, 0))[None, ...] * n[:, None, None, None]
+        X_perp = (
+            X
+            - np.tensordot(n, X, axes=(0, 0))[None, ...]
+            * n[:, None, None, None]
+        )
         R = np.linalg.norm(X_perp, axis=0) + 1e-12
         mask = (R > simulation.grid.radius[0].value) & (PNS_mask)
         e_R = X_perp / (R)
@@ -863,15 +909,21 @@ def __compute_3D_global_local_quantities(
         vrot = vrot * vel_unit
         R = R * simulation.grid.radius.unit
         print(R.unit)
-    PNS_dictionary["global"]["I"].append(np.nansum((dmass.to(u.g) * R**2)[PNS_mask]))
+    PNS_dictionary["global"]["I"].append(
+        np.nansum((dmass.to(u.g) * R**2)[PNS_mask])
+    )
     PNS_dictionary["global"]["erot"].append(
         np.nansum(0.5 * (vrot**2 * dmass)[mask]).to(u.erg)
     )
     PNS_dictionary["global"]["eres"].append(
         np.nansum(0.5 * (vturb * dmass)[mask]).to(u.erg)
     )
-    PNS_dictionary["local"]["vrot"].append(vrot[iphi, itheta, indx_pns][..., None])
-    PNS_dictionary["local"]["omg"].append(omg[iphi, itheta, indx_pns][..., None])
+    PNS_dictionary["local"]["vrot"].append(
+        vrot[iphi, itheta, indx_pns][..., None]
+    )
+    PNS_dictionary["local"]["omg"].append(
+        omg[iphi, itheta, indx_pns][..., None]
+    )
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name)
         if n[2] >= 0.995:
@@ -890,5 +942,9 @@ def __compute_3D_global_local_quantities(
         PNS_dictionary["global"]["ebtor"].append(
             np.nansum(0.5 * (btor**2 * dV)[mask]) / c.mu0
         )
-        PNS_dictionary["local"]["bpol"].append(bpol[iphi, itheta, indx_pns][..., None])
-        PNS_dictionary["local"]["btor"].append(btor[iphi, itheta, indx_pns][..., None])
+        PNS_dictionary["local"]["bpol"].append(
+            bpol[iphi, itheta, indx_pns][..., None]
+        )
+        PNS_dictionary["local"]["btor"].append(
+            btor[iphi, itheta, indx_pns][..., None]
+        )

@@ -14,6 +14,8 @@ from AeViz.simulation.classes.profiles_data import ProfilesData
 from AeViz.simulation.classes.shock_data import ShockData
 from AeViz.simulation.mixins.SimulationBase import SimulationCore
 from AeViz.units import aerray, u
+from build.lib.AeViz.utils.decorators.grid import get_grid
+from build.lib.AeViz.utils.decorators.simulation import hdf_isopen, smooth
 
 
 class SupernovaMethods(SimulationCore):
@@ -105,6 +107,26 @@ class SupernovaMethods(SimulationCore):
             return compactness[np.argmax(enclosed_mass >= mass)]
         else:
             return compactness
+
+    @get_grid
+    @smooth
+    @hdf_isopen
+    def mass_flux(self, file_name, **kwargs):
+        """
+        Returns the radial mass flux at a given file.
+        """
+        rho = self.rho(file_name)
+        radius = self.cell.radius(self.ghost)
+        vr = self.radial_velocity(file_name)
+        mflux = (rho * radius**2 * vr).to(u.M_sun / u.s)
+        mflux.set(
+            name="mass_flux",
+            label=r"$\dot{M}$",
+            limits=[-1, 1],
+            log=False,
+            cmap="Spectral_r",
+        )
+        return mflux
 
     @cached_property
     def PNScore(self) -> PNSCoreData | None:

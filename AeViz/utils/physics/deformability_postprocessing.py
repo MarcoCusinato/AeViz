@@ -74,7 +74,10 @@ def compute_tidal_love(
     ind_pns = np.argmax(density <= (1e11 * u.g / u.cm**3))
     mass = (
         np.cumsum(
-            4 * np.pi * simulation.cell.dr_integration(simulation.ghost) * density
+            4
+            * np.pi
+            * simulation.cell.dr_integration(simulation.ghost)
+            * density
         ).to(u.Msun)
         / u.Msun
     )
@@ -228,7 +231,9 @@ def __linearised_metric(
         -2 * np.pi * (5 * rho(r) + 9 * p(r) + (rho(r) + p(r)) / cs(r) ** 2)
         + 3 / r**2
         + 2 * coeff * (m(r) / r**2 + 4 * np.pi * r * p(r)) ** 4
-    ) + 2 * dH_dr / r * coeff * (-1 + m(r) / r + 2 * np.pi * r**2 * (rho(r) - p(r)))
+    ) + 2 * dH_dr / r * coeff * (
+        -1 + m(r) / r + 2 * np.pi * r**2 * (rho(r) - p(r))
+    )
     return [d2H_dr2, dH_dr]
 
 
@@ -272,7 +277,9 @@ def __compute_Love_number(
         * (2 + 2 * xi * (y - 1) - y)
         / (
             2 * xi * (6 - 3 * y + 3 * xi * (5 * y - 8))
-            + 4 * xi**3 * (13 - 11 * y + xi * (3 * y - 2) + 2 * xi**2 * (1 + y))
+            + 4
+            * xi**3
+            * (13 - 11 * y + xi * (3 * y - 2) + 2 * xi**2 * (1 + y))
             + 3 * XI**2 * (2 - y + 2 * xi * (y - 1)) * (np.log(XI))
         )
     )

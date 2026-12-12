@@ -143,7 +143,7 @@ class MagneticFieldsMethods(SimulationCore):
                 data[..., 0] ** 2 + data[..., 1] ** 2 + data[..., 2] ** 2
             )
             b.set(
-                label=r"$B_\mathrm{tot}$",
+                label=r"$|\mathbf{B}|$",
                 name="B_tot",
                 limits=[1e0, 1e15],
                 log=True,

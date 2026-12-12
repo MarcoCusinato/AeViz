@@ -112,15 +112,26 @@ def compute_profiles_postprocessing(
         )
     if simulation.dim > 2:
         __compute_3D_profiles(
-            profiles_dictionary, simulation, file_name, n, X_perp, eR, grid_unit
+            profiles_dictionary,
+            simulation,
+            file_name,
+            n,
+            X_perp,
+            eR,
+            grid_unit,
         )
 
 
 def __compute_1D_profiles(
-    profiles_dictionary: dict, simulation: Simulation, file_name: str, I: aerray
+    profiles_dictionary: dict,
+    simulation: Simulation,
+    file_name: str,
+    I: aerray,
 ) -> None:
 
-    I_prof = np.nansum(I, axis=tuple(range(simulation.dim - 1))).to(u.g * u.cm**2)
+    I_prof = np.nansum(I, axis=tuple(range(simulation.dim - 1))).to(
+        u.g * u.cm**2
+    )
     I_prof.set(
         name="inertia_moment_profile",
         label=r"$I(r)$",
@@ -136,7 +147,9 @@ def __compute_1D_profiles(
     ye = simulation.grid.omega_average(simulation.Ye(file_name))
     cs = simulation.grid.omega_average(simulation.soundspeed(file_name))
     eint = simulation.grid.omega_average(simulation.internal_energy(file_name))
-    gpot = simulation.grid.omega_average(simulation.gravitational_potential(file_name))
+    gpot = simulation.grid.omega_average(
+        simulation.gravitational_potential(file_name)
+    )
 
     profiles_dictionary["inertia_profile"].append(I_prof[..., None])
     profiles_dictionary["radial_velocity_profile"].append(vr[..., None])
@@ -147,7 +160,9 @@ def __compute_1D_profiles(
     profiles_dictionary["Ye_profile"].append(ye[..., None])
     profiles_dictionary["soundspeed_profile"].append(cs[..., None])
     profiles_dictionary["internal_energy_profile"].append(eint[..., None])
-    profiles_dictionary["gravitational_potential_profile"].append(gpot[..., None])
+    profiles_dictionary["gravitational_potential_profile"].append(
+        gpot[..., None]
+    )
 
 
 def __compute_2D_profiles(
@@ -292,7 +307,9 @@ def __compute_2D_profiles(
     profiles_dictionary["phi_velocity_profile"].append(
         simulation.grid.omega_average(vp)[..., None]
     )
-    profiles_dictionary["radial_velocity_rms_profile"].append(vr_rms[..., None])
+    profiles_dictionary["radial_velocity_rms_profile"].append(
+        vr_rms[..., None]
+    )
     profiles_dictionary["theta_velocity_rms_profile"].append(vt_rms[..., None])
     profiles_dictionary["phi_velocity_rms_profile"].append(vp_rms[..., None])
     profiles_dictionary["convective_flux_profile"].append(fconv[..., None])
@@ -342,18 +359,22 @@ def __compute_2D_profiles(
         kappa = simulation.grid.omega_average(kappa)
         bv_freq = simulation.grid.omega_average(bv_freq)
         omega = simulation.grid.omega_average(simulation.omega(file_name))
-        rossby = simulation.grid.omega_average(simulation.Rossby_number(file_name))
+        rossby = simulation.grid.omega_average(
+            simulation.Rossby_number(file_name)
+        )
         profiles_dictionary["omega_profile"].append(omega[..., None])
         profiles_dictionary["Solberg_Hoiland_profile"].append(
             simulation.grid.omega_average(so_crit)[..., None]
         )
         profiles_dictionary["Rossby_number"].append(rossby[..., None])
         profiles_dictionary["BV_frequency_profile"].append(bv_freq[..., None])
-        profiles_dictionary["epicyclic_frequency_profile"].append(kappa[..., None])
+        profiles_dictionary["epicyclic_frequency_profile"].append(
+            kappa[..., None]
+        )
 
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name, comp="all")
-        btot = np.sqrt(br**2 + bt**2 + bp**2)
+        btot = simulation.magnetic_fields(file_name, comp="tot")
         btot.set(
             name="total_magnetic_field_profile",
             label=r"$|\mathbf{B}|$",
@@ -365,10 +386,16 @@ def __compute_2D_profiles(
         br = simulation.grid.omega_average(br)
         bt = simulation.grid.omega_average(bt)
         bp = simulation.grid.omega_average(bp)
-        profiles_dictionary["magnetic_field_radial_profile"].append(br[..., None])
-        profiles_dictionary["magnetic_field_theta_profile"].append(bt[..., None])
+        profiles_dictionary["magnetic_field_radial_profile"].append(
+            br[..., None]
+        )
+        profiles_dictionary["magnetic_field_theta_profile"].append(
+            bt[..., None]
+        )
         profiles_dictionary["magnetic_field_phi_profile"].append(bp[..., None])
-        profiles_dictionary["magnetic_field_total_profile"].append(btot[..., None])
+        profiles_dictionary["magnetic_field_total_profile"].append(
+            btot[..., None]
+        )
 
 
 def __compute_3D_profiles(
@@ -399,7 +426,9 @@ def __compute_3D_profiles(
     )
     kappa_og = simulation.grid.omega_average(kappa_og)
     omega_og = simulation.omega(file_name)
-    rossby_og = simulation.grid.omega_average(simulation.Rossby_number(file_name))
+    rossby_og = simulation.grid.omega_average(
+        simulation.Rossby_number(file_name)
+    )
     profiles_dictionary["omega_profile"].append(
         simulation.grid.omega_average(omega_og)[..., None]
     )
@@ -410,7 +439,9 @@ def __compute_3D_profiles(
     profiles_dictionary["BV_frequency_profile"].append(
         simulation.grid.omega_average(bv_freq)[..., None]
     )
-    profiles_dictionary["epicyclic_frequency_profile"].append(kappa_og[..., None])
+    profiles_dictionary["epicyclic_frequency_profile"].append(
+        kappa_og[..., None]
+    )
 
     ## Follow the shell axis
     r = simulation.grid.radius
@@ -421,12 +452,18 @@ def __compute_3D_profiles(
     v_cart = np.array([vx.value, vy.value, vz.value])
     vrot = np.where(mask_z, vp, np.nansum(v_cart * ephi, axis=0) * vr.unit)
     vrot.set(
-        name=vp.name, label=r"$v_{\rm rot}$", limits=vp.limits, cmap=vp.cmap, log=vp.log
+        name=vp.name,
+        label=r"$v_{\rm rot}$",
+        limits=vp.limits,
+        cmap=vp.cmap,
+        log=vp.log,
     )
     vres = np.where(
         mask_z,
         np.sqrt(vr**2 + vt**2),
-        np.sqrt(np.nansum((v_cart - (vrot.value[None, ...] * ephi)) ** 2, axis=0))
+        np.sqrt(
+            np.nansum((v_cart - (vrot.value[None, ...] * ephi)) ** 2, axis=0)
+        )
         * vr.unit,
     )
     vres.set(
@@ -445,7 +482,9 @@ def __compute_3D_profiles(
         log=omega_og.log,
     )
     ross = vconv / (r * omg * H) * u.radian
-    ross.set(name="Rossby", label=r"$Ro$", cmap="RdYlBu_r", log=False, limits=[0, 1])
+    ross.set(
+        name="Rossby", label=r"$Ro$", cmap="RdYlBu_r", log=False, limits=[0, 1]
+    )
 
     domega_dr = IDL_derivative(r, omg)
     kappa2 = 2.0 * omg * (2.0 * omg + r[None, None, :] * domega_dr)

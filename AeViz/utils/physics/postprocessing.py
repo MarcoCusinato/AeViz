@@ -8,7 +8,10 @@ from tqdm import tqdm
 from AeViz.simulation.simulation import Simulation
 from AeViz.spherical_harmonics.spherical_harmonics import SphericalHarmonics
 from AeViz.units import u
-from AeViz.utils.files.file_utils import load_dataset, save_merge_dictionary_hdf
+from AeViz.utils.files.file_utils import (
+    load_dataset,
+    save_merge_dictionary_hdf,
+)
 from AeViz.utils.files.path_utils import get_postprocessing_checkpoints
 from AeViz.utils.physics.deformability_postprocessing import (
     compute_tidal_love,
@@ -78,12 +81,19 @@ def supernova_postprocessing(
     pns_processed = []
     if check_existence(simulation, "PNS_postprocessing.h5"):
         pns_processed = load_dataset(
-            simulation.storage_path, "PNS_postprocessing.h5", "processed_hdf", False
+            simulation.storage_path,
+            "PNS_postprocessing.h5",
+            "processed_hdf",
+            False,
         )
-        if len(pns_processed) == len(file_list) and pns_processed[-1] == file_list[-1]:
+        if (
+            len(pns_processed) == len(file_list)
+            and pns_processed[-1] == file_list[-1]
+        ):
             return
         tqdm.write(
-            f"Checkpoint found for the Supernova Postprocessing, starting from {pns_processed[-1]}."
+            "Checkpoint found for the Supernova Postprocessing, "
+            f"starting from {pns_processed[-1]}."
         )
     else:
         tqdm.write("Starting Supernova Postprocessing.")
@@ -99,7 +109,8 @@ def supernova_postprocessing(
         rperp2 = radius**2
     elif simulation.dim == 2:
         rperp2 = (
-            radius[None, :] * np.sin(simulation.cell.theta(simulation.ghost))[:, None]
+            radius[None, :]
+            * np.sin(simulation.cell.theta(simulation.ghost))[:, None]
         ) ** 2
         X, Y, Z = grid[0] * radius.unit, grid[1] * radius.unit, 0 * radius.unit
     elif simulation.dim == 3:
@@ -107,7 +118,11 @@ def supernova_postprocessing(
             radius[None, None, :]
             * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
         ) ** 2
-        X, Y, Z = grid[0] * radius.unit, grid[1] * radius.unit, grid[2] * radius.unit
+        X, Y, Z = (
+            grid[0] * radius.unit,
+            grid[1] * radius.unit,
+            grid[2] * radius.unit,
+        )
 
     start_index = len(pns_processed)
     file_list = file_list[start_index:]
@@ -122,7 +137,9 @@ def supernova_postprocessing(
     )
     pnscore_metadata = PNScore_quantity_metadata()
     ## PNS declaration part
-    PNS_dict = declare_PNS_dictionary(simulation.dim, simulation.evolved_qts["magdim"])
+    PNS_dict = declare_PNS_dictionary(
+        simulation.dim, simulation.evolved_qts["magdim"]
+    )
     pns_metadata = PNS_quantity_metadata()
     ## innercore declaration part
     innercore_dict = declare_innercore_dictionary(
@@ -167,7 +184,11 @@ def supernova_postprocessing(
                     (vy * X - vx * Y),
                 )
             else:
-                jx, jy, jz = (vz * X - vy * Z), (vx * Z - vz * X), (vy * X - vx * Y)
+                jx, jy, jz = (
+                    (vz * X - vy * Z),
+                    (vx * Z - vz * X),
+                    (vy * X - vx * Y),
+                )
             jtot = np.sqrt(jx**2 + jy**2 + jz**2)
             shell_jx = np.nansum(jx, axis=tuple(range(simulation.dim - 1)))
             shell_jy = np.nansum(jy, axis=tuple(range(simulation.dim - 1)))
@@ -188,11 +209,14 @@ def supernova_postprocessing(
             n = np.array([nx, ny, nz])
             X_perp_vec = (
                 grid
-                - np.einsum("ir,iptr->ptr", n, grid)[None, ...] * n[:, None, None, :]
+                - np.einsum("ir,iptr->ptr", n, grid)[None, ...]
+                * n[:, None, None, :]
             )
             X_perp = np.linalg.norm(X_perp_vec, axis=0) + 1e-12
             eR = X_perp_vec / X_perp[None, ...]
-            X_perp2 = np.where((n[2] >= 0.995)[None, None, :], rperp2, X_perp**2)
+            X_perp2 = np.where(
+                (n[2] >= 0.995)[None, None, :], rperp2, X_perp**2
+            )
             Inertia = dmass * X_perp2
         compute_profiles_postprocessing(
             profiles_dict,
@@ -386,15 +410,21 @@ def supernova_neutrino_postprocessing(
             "processed_hdf",
             False,
         )
-        if len(postprocessed) == len(file_list) and postprocessed[-1] == file_list[-1]:
+        if (
+            len(postprocessed) == len(file_list)
+            and postprocessed[-1] == file_list[-1]
+        ):
             return
         tqdm.write(
-            f"Checkpoint found for the Neutrino Postprocessing, starting from {postprocessed[-1]}."
+            f"Checkpoint found for the Neutrino Postprocessing, "
+            f"starting from {postprocessed[-1]}."
         )
     else:
         tqdm.write("Starting Neutrino Postprocessing.")
     if not check_existence(simulation, "PNS_postprocessing.h5"):
-        warnings.warn("No PNS mass saved, run the supernova postprocessing first.")
+        warnings.warn(
+            "No PNS mass saved, run the supernova postprocessing first."
+        )
         return
     pns_mass = load_dataset(
         simulation.storage_path,
@@ -531,7 +561,10 @@ def supernova_gws_postprocessing(
             "processed_hdf",
             False,
         )
-        if len(postprocessed) == len(file_list) and postprocessed[-1] == file_list[-1]:
+        if (
+            len(postprocessed) == len(file_list)
+            and postprocessed[-1] == file_list[-1]
+        ):
             return
         tqdm.write(
             "Checkpoint found for the Gravitational Waves Postprocessing, "
@@ -556,10 +589,13 @@ def supernova_gws_postprocessing(
         harm = SphericalHarmonics()
         for m in range(-2, 3):
             Y2m_r = (
-                harm.Ylm_conj(m, 2, theta, phi)[..., None] * radius[None, None, :] ** 2
+                harm.Ylm_conj(m, 2, theta, phi)[..., None]
+                * radius[None, None, :] ** 2
             )
             gradient.append(simulation.grid.gradient(Y2m_r, True))
-            Ylm.append(Y2m_r * radius[None, None, ...] ** 2 * dOmega[..., None])
+            Ylm.append(
+                Y2m_r * radius[None, None, ...] ** 2 * dOmega[..., None]
+            )
 
     core_radius = load_dataset(
         simulation.storage_path,
@@ -669,7 +705,9 @@ def tidal_deformability_postprocesing(
         tqdm.write("Starting Tidal Deformabilty Postprocessing.")
 
     if not check_existence(simulation, "profiles_postprocessing.h5"):
-        warnings.warn("No profiles saved, run the supernova postprocessing first.")
+        warnings.warn(
+            "No profiles saved, run the supernova postprocessing first."
+        )
         return
     rho = load_dataset(
         simulation.storage_path,
@@ -756,34 +794,41 @@ def spherical_harmonics_postprocessing(
 ) -> None:
     comp = None
     rad = None
-    isradius = False
+    ispostprocessed = False
     if simulation.dim == 1:
         return
     out_name = f"{quantity_name}_spherical_harmonics_decomposition.h5"
-    if "-" in quantity_name:
-        isradius = True
-        splits = quantity_name.split("-")
-        if len(splits) > 3:
-            raise ValueError(f"Too many values, expected at most 3, got {len(splits)}.")
-        quantity_name = splits[0]
-        splits = splits[1:]
-        if len(splits) == 1:
-            splits = splits[0]
-            if splits in ["avg", "min", "max", "full"]:
-                rad = "full"
-            else:
-                comp = splits
-        elif len(splits) == 2:
-            if splits[0] in ["avg", "min", "max", "full"]:
-                rad = "full"
-                comp = splits[1]
-            elif splits[1] in ["avg", "min", "max", "full"]:
-                rad = "full"
-                comp = splits[0]
-            else:
-                raise TypeError("Quantity not recognised.")
+    if "." in quantity_name:
+        ispostprocessed = True
+        obnm = quantity_name.split(".")
+        if len(obnm) > 2:
+            raise ValueError("Too many subclasses.")
+        subclass = obnm[0]
+        if "-" in obnm[1]:
+            splits = obnm[1].split("-")
+            if len(splits) > 3:
+                raise ValueError(
+                    f"Too many values, expected at most 3, got {len(splits)}."
+                )
+            quantity_name = splits[0]
+            splits = splits[1:]
+            if len(splits) == 1:
+                splits = splits[0]
+                if splits in ["avg", "min", "max", "full"]:
+                    rad = "full"
+                else:
+                    comp = splits
+            elif len(splits) == 2:
+                if splits[0] in ["avg", "min", "max", "full"]:
+                    rad = "full"
+                    comp = splits[1]
+                elif splits[1] in ["avg", "min", "max", "full"]:
+                    rad = "full"
+                    comp = splits[0]
+                else:
+                    raise TypeError("Quantity not recognised.")
         if comp is not None:
-            out_name = f"{quantity_name}_{comp}_spherical_harmonics_decomposition.h5"
+            out_name = f"{subclass}.{quantity_name}_{comp}_spherical_harmonics_decomposition.h5"
     if (checkpoints[simulation.dim] == False) or (not save_checkpoints):
         checkpoint = len(simulation.hdf_file_list)
     else:
@@ -802,32 +847,33 @@ def spherical_harmonics_postprocessing(
         ):
             return
         tqdm.write(
-            f"Checkpoint found for the {quantity_name} spherical harmonis decomposition, "
+            f"Checkpoint found for the {quantity_name} "
+            "spherical harmonis decomposition, "
             f" starting from {postprocessed[-1]}."
         )
     else:
-        tqdm.write(f"Starting spherical harmonics decomposition of {quantity_name}.")
+        tqdm.write(
+            f"Starting spherical harmonics decomposition of {quantity_name}."
+        )
     assert hasattr(simulation, quantity_name), (
-        f"The selected quantity ({quantity_name}) is not present in the simulation."
+        f"The selected quantity ({quantity_name}) is not "
+        "present in the simulation."
     )
     deco_quantity = None
     spher_meta = None
-    if isradius:
-        try:
-            if comp is not None and rad is not None:
-                deco_quantity = getattr(simulation, quantity_name)(comp=comp, rad=rad)
-            elif rad is not None and comp is None:
-                deco_quantity = getattr(simulation, quantity_name)(rad=rad)
-            else:
-                deco_quantity = getattr(simulation, quantity_name)(
-                    comp=comp, rad="full"
-                )
-            tm_deco = deco_quantity.time
-            deco_quantity = deco_quantity.data
-            spher_meta = create_metadata_spherical_harmonics(deco_quantity)
-        except IndexError:
-            isradius = False
-            deco_quantity = None
+    if ispostprocessed:
+        deco_quantity = getattr(getattr(simulation, subclass), quantity_name)
+        if comp is not None and rad is not None:
+            deco_quantity = deco_quantity(comp=comp, rad=rad)
+        elif rad is not None and comp is None:
+            deco_quantity = deco_quantity(rad=rad)
+        elif comp is not None:
+            deco_quantity = deco_quantity(comp=comp, rad="full")
+        else:
+            deco_quantity = deco_quantity()
+        tm_deco = deco_quantity.time
+        deco_quantity = deco_quantity.data
+        spher_meta = create_metadata_spherical_harmonics(deco_quantity)
 
     start_index = len(postprocessed)
     end_index = (
@@ -846,7 +892,7 @@ def spherical_harmonics_postprocessing(
     check_index = 0
     dOmega = (
         simulation.cell.dOmega(simulation.ghost)
-        if isradius
+        if ispostprocessed
         else simulation.cell.dOmega(simulation.ghost)[..., None]
     )
     spher_harm = SphericalHarmonics()
@@ -854,13 +900,15 @@ def spherical_harmonics_postprocessing(
 
     for i, file_name in enumerate(pbar):
         pbar.set_postfix(file=file_name)
-        if isradius:
+        if ispostprocessed:
             time = tm_deco[i + start_index]
             dd_qt = deco_quantity[i + start_index]
         else:
             time = simulation.time(file_name)
             if comp is not None:
-                dd_qt = getattr(simulation, quantity_name)(file_name, comp=comp)
+                dd_qt = getattr(simulation, quantity_name)(
+                    file_name, comp=comp
+                )
             else:
                 dd_qt = getattr(simulation, quantity_name)(file_name)
         global_time.append(time)
@@ -886,7 +934,9 @@ def spherical_harmonics_postprocessing(
                 **spher_meta,
             )
             check_index = 0
-            sph_harm_dict = declare_spherical_harmonics_dicionary(simulation.dim)
+            sph_harm_dict = declare_spherical_harmonics_dicionary(
+                simulation.dim
+            )
             global_time = []
             pbar.set_description(
                 f"Spherical harmonics decomposition of {quantity_name}",
