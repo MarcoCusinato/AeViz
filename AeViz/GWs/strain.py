@@ -15,6 +15,7 @@ from AeViz.units import aerray, aeseries, u
 from AeViz.units.constants import constants as c
 from AeViz.utils.files.string_utils import apply_symbol, merge_strings
 from AeViz.utils.math_utils import IDL_derivative
+from AeViz.utils.physics.neutrino_postprocessing import build_obs_grid
 
 
 class GWstrain:
@@ -45,6 +46,9 @@ class GWstrain:
     tob : aerray, optional
         the time of bounce, if it is None and tob_corrected is True it
         is set as np.abs(time[0]), by default None
+    source : str, optional
+        contribution coming from the neutrino signal or matter signal,
+        by default matter
     **kwargs : nd.array, optional
         the second derivatives of the components of the quadrupole
         moment they are needed to compute the energy in 3D. They must be
@@ -59,6 +63,7 @@ class GWstrain:
         distance: aerray = (10 * u.kpc),
         tob_corrected: bool = True,
         tob: aerray = None,
+        source: Literal["matter", "neutrino", "total"] = "matter",
         **kwargs,
     ) -> None:
 
@@ -94,6 +99,8 @@ class GWstrain:
                 name="time", label=r"$t$", limits=[-0.005, self.time[-1].value]
             )
             self.tob_corrected = False
+
+        self.source = source
 
         if strain_units == u.dimensionless_unscaled and distance is None:
             raise TypeError(
@@ -152,8 +159,13 @@ class GWstrain:
 
         ## Load the components of the quadrupole moment if present
         self.quadrupole_set = {"txx", "tyy", "tzz", "txy", "txz", "tyz"}
+        self.neutrino_set = {"lcr", "lpl"}
+        self.total_set = set(
+            list(self.quadrupole_set) + list(self.neutrino_set)
+        )
         self.has_tensor = False
-        if kwargs.keys() == self.quadrupole_set:
+        if kwargs.keys() == self.quadrupole_set and self.source == "matter":
+            self.neutrino_set = {}
             self.has_tensor = True
             if strain_units == u.dimensionless_unscaled:
                 uu = self.distance.to(u.cm) * u.cm
@@ -163,10 +175,47 @@ class GWstrain:
                 vv = value * uu
                 vv.set(name=name, label=r"$\ddot{t}_{" + name[1:] + "}$")
                 setattr(self, name, vv)
+        elif kwargs.keys() == self.neutrino_set and self.source == "neutrino":
+            self.has_tensor = True
+            self.quadrupole_set = {}
+            for name, value in kwargs.items():
+                vv = value * u.erg / u.s
+                vv.set(
+                    name=name,
+                    label=r"$l_\times$" if "cr" in name else r"$l^2_+$",
+                )
+                setattr(self, name, vv)
+            self.alpha, self.beta, self.observer_grid = build_obs_grid(
+                max(self.lpl.shape[0], self.lpl.shape[1])
+            )
+        elif kwargs.keys() == self.total_set and self.source == "total":
+            self.has_tensor = True
+            if strain_units == u.dimensionless_unscaled:
+                uu = self.distance.to(u.cm) * u.cm
+            else:
+                uu = strain_units.to(u.cm) * u.cm
+            for name in self.quadrupole_set:
+                vv = kwargs[name] * uu
+                vv.set(name=name, label=r"$\ddot{t}_{" + name[1:] + "}$")
+                setattr(self, name, vv)
+            for name in self.neutrino_set:
+                vv = kwargs[name] * u.erg / u.s
+                vv.set(
+                    name=name,
+                    label=r"$l_\times$" if "cr" in name else r"$l^2_+$",
+                )
+                setattr(self, name, vv)
+            self.alpha, self.beta, self.observer_grid = build_obs_grid(
+                max(self.lpl.shape[0], self.lpl.shape[1])
+            )
         else:
             self.quadrupole_set = {}
+            self.neutrino_set = {}
+            self.total_set = {}
 
-        self.set_fft_config()
+        self.set_fft_config(
+            window_type="hanning" if self.source == "matter" else "tail"
+        )
         ## Utilities
         self.is_detrended = (
             False  ## has the EMD be performed and the residual removed
@@ -219,12 +268,127 @@ class GWstrain:
                 self.tob,
                 **{
                     name: getattr(self, name)[indices]
-                    for name in self.quadrupole_set
+                    for name in list(self.quadrupole_set)
+                    + list(self.neutrino_set)
                 },
             )
             outdata.is_detrended = self.is_detrended
             outdata.fft_config = self.fft_config
         return outdata
+
+    def __add__(self, other: GWstrain) -> GWstrain:
+        """
+        Sums the strains over the common time interval, on the grid of
+        whichever input has more points there.
+        """
+        if not isinstance(other, GWstrain):
+            raise NotImplementedError
+        if self.sim_dim != other.sim_dim:
+            raise ValueError("Cannot add 2D and 3D signals.")
+        t1 = self.time.value
+        t2 = other.time.to(self.time.unit).value
+        start, end = max(t1[0], t2[0]), min(t1[-1], t2[-1])
+        if start >= end:
+            raise ValueError("The two signals do not overlap in time.")
+        lt = max(len(x[(x >= start) & (x <= end)]) for x in (t1, t2))
+        t = np.linspace(start, end, lt)
+        names = ["hple"]
+        if self.sim_dim == 3:
+            names += ["hplp", "hcre", "hcrp"]
+        columns = [
+            np.interp(t, t1, getattr(self, n).value)
+            + np.interp(t, t2, getattr(other, n).to(self.hple.unit).value)
+            for n in names
+        ]
+        kwargs = {}
+        if self.has_tensor and other.has_tensor:
+            for nn in ["txx", "tyy", "tzz", "txy", "txz", "tyz", "lcr", "lpl"]:
+                vv = (getattr(self, nn).value if hasattr(self, nn) else 0) + (
+                    getattr(other, nn).value if hasattr(other, nn) else 0
+                )
+                if vv != 0:
+                    if nn in kwargs:
+                        kwargs[nn] += vv
+                    else:
+                        kwargs[nn] = vv
+        source = self.source if self.source == other.source else "total"
+        out_gw = GWstrain(
+            np.column_stack((t, *columns)),
+            self.time.unit,
+            self.hple.unit,
+            self.distance,
+            self.tob_corrected,
+            None,
+            source,
+            **kwargs,
+        )
+        out_gw.is_detrended = self.is_detrended or other.is_detrended
+        return out_gw
+
+    def __mul__(self, other: float) -> GWstrain:
+        """
+        Multiplicates the strain by a number
+        """
+        if not isinstance(other, (int, float, np.ndarray)):
+            raise NotImplementedError
+        if self.sim_dim == 2:
+            outdata = GWstrain(
+                np.stack(
+                    (self.time.value, other * self.hple.value),
+                    axis=-1,
+                ),
+                self.time.unit,
+                self.hple.unit,
+                self.distance,
+                self.tob_corrected,
+                self.tob,
+            )
+            outdata.is_detrended = self.is_detrended
+            outdata.fft_config = self.fft_config
+        else:
+            outdata = GWstrain(
+                np.stack(
+                    (
+                        self.time.value,
+                        other * self.hple.value,
+                        other * self.hplp.value,
+                        other * self.hcre.value,
+                        other * self.hcrp.value,
+                    ),
+                    axis=-1,
+                ),
+                self.time.unit,
+                self.hple.unit,
+                self.distance,
+                self.tob_corrected,
+                self.tob,
+                **{
+                    name: other * getattr(self, name)
+                    for name in list(self.quadrupole_set)
+                    + list(self.neutrino_set)
+                },
+            )
+            outdata.is_detrended = self.is_detrended
+            outdata.fft_config = self.fft_config
+        return outdata
+
+    def __tail(self) -> None:
+        """
+        Used instead of a window: ramps the final value down to zero with
+        a 1 s cosine. Needs regularise=True.
+        """
+        t = self.time_ref
+        dt = (t[1] - t[0]).value
+        n = int((1 * u.s).to(t.unit).value / dt)
+        ramp = 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
+        for hh in ["hple_ref", "hplp_ref", "hcre_ref", "hcrp_ref"]:
+            h = getattr(self, hh)
+            new = np.concatenate((h.value, h.value[-1] * ramp)) * h.unit
+            new.set(name=h.name, label=h.label, limits=h.limits, cmap=h.cmap)
+            setattr(self, hh, new)
+        new_t = (t.value[0] + dt * np.arange(len(t) + n)) * t.unit
+        new_t.set(name=t.name, label=t.label, limits=t.limits)
+        self.time_ref = new_t
 
     def __dimensionless(self, key: str, dimensionless: bool) -> aerray:
         """
@@ -297,7 +461,7 @@ class GWstrain:
             setattr(self, hh, h)
 
         if self.has_tensor:
-            for tt in self.quadrupole_set:
+            for tt in list(self.quadrupole_set) + list(self.neutrino_set):
                 t = getattr(self, tt).copy()
                 ## Save the stuff
                 lb, nm, lm = t.label, t.name, t.limits
@@ -312,6 +476,8 @@ class GWstrain:
         """
         if self.fft_config["window_type"] is None:
             win = np.ones
+        elif self.fft_config["window_type"] == "tail":
+            self.__tail()
         else:
             try:
                 win = getattr(
@@ -329,17 +495,18 @@ class GWstrain:
                 win = win(len(self.time_ref), **window_kwargs)
             except TypeError:
                 win = win(len(self.time_ref))
-        ## renormalise the window to account for the lost power
-        wind_norm = np.sqrt(np.sum(win**2) / len(win))
-        win = win / wind_norm
+        if self.fft_config["window_type"] != "tail":
+            ## renormalise the window to account for the lost power
+            wind_norm = np.sqrt(np.sum(win**2) / len(win))
+            win = win / wind_norm
 
-        for hh in ["hple_ref", "hplp_ref", "hcre_ref", "hcrp_ref"]:
-            h = getattr(self, hh)
-            ## Save the stuff
-            lb, nm, lm, cm = h.label, h.name, h.limits, h.cmap
-            h = win * h
-            h.set(name=nm, label=lb, limits=lm, cmap=cm)
-            setattr(self, hh, h)
+            for hh in ["hple_ref", "hplp_ref", "hcre_ref", "hcrp_ref"]:
+                h = getattr(self, hh)
+                ## Save the stuff
+                lb, nm, lm, cm = h.label, h.name, h.limits, h.cmap
+                h = win * h
+                h.set(name=nm, label=lb, limits=lm, cmap=cm)
+                setattr(self, hh, h)
         self.is_windowed = True
 
     def __pad(self) -> None:
@@ -779,28 +946,66 @@ class GWstrain:
             self.LGW = (const * IDL_derivative(self.time, self.hple) ** 2).to(
                 u.erg / u.s
             )
-        else:
-            const = 2 * c.c**3 / 15 / u.G
-            self.LGW = const * (
-                IDL_derivative(self.time, self.txx) ** 2
-                + IDL_derivative(self.time, self.tyy) ** 2
-                + IDL_derivative(self.time, self.tzz) ** 2
-                - (
-                    IDL_derivative(self.time, self.txx)
-                    * IDL_derivative(self.time, self.tyy)
-                    + IDL_derivative(self.time, self.txx)
-                    * IDL_derivative(self.time, self.tzz)
-                    + IDL_derivative(self.time, self.tyy)
-                    * IDL_derivative(self.time, self.tzz)
+        elif self.has_tensor:
+            if self.source == "matter":
+                const = 2 * c.c**3 / 15 / c.G
+                self.LGW = const * (
+                    IDL_derivative(self.time, self.txx) ** 2
+                    + IDL_derivative(self.time, self.tyy) ** 2
+                    + IDL_derivative(self.time, self.tzz) ** 2
+                    - (
+                        IDL_derivative(self.time, self.txx)
+                        * IDL_derivative(self.time, self.tyy)
+                        + IDL_derivative(self.time, self.txx)
+                        * IDL_derivative(self.time, self.tzz)
+                        + IDL_derivative(self.time, self.tyy)
+                        * IDL_derivative(self.time, self.tzz)
+                    )
+                    + 3
+                    * (
+                        IDL_derivative(self.time, self.txy) ** 2
+                        + IDL_derivative(self.time, self.txz) ** 2
+                        + IDL_derivative(self.time, self.tyz) ** 2
+                    )
                 )
-                + 3
-                * (
-                    IDL_derivative(self.time, self.txy) ** 2
-                    + IDL_derivative(self.time, self.txz) ** 2
-                    + IDL_derivative(self.time, self.tyz) ** 2
+            elif self.source == "neutrino":
+                const = c.G / (np.pi * 4 * u.radian * c.c**5)
+                l2 = np.nansum(
+                    self.observer_grid[..., None]
+                    * (self.lpl**2 + self.lcr**2),
+                    axis=(0, 1),
                 )
-            )
+                self.LGW = const * l2
+            elif self.source == "total":
+                const = c**3 / (16 * np.pi * u.radian * c.G)
+                cnst = 2 * c.G / c.c**4
+                a = self.alpha[:, None, None]
+                b = self.beta[None, :, None]
+                sa, ca, sb, cb = np.sin(a), np.cos(a), np.sin(b), np.cos(b)
+                xx, yy, zz, xy, xz, yz = (
+                    IDL_derivative(self.time, getattr(self, n))
+                    for n in ("txx", "tyy", "tzz", "txy", "txz", "tyz")
+                )
+                h_thth = (
+                    cb**2 * (xx * ca**2 + yy * sa**2 + 2 * xy * sa * ca)
+                    + zz * sb**2
+                    - 2 * sb * cb * (xz * ca + yz * sa)
+                )
+                h_phph = xx * sa**2 + yy * ca**2 - 2 * xy * sa * ca
+                h_thph = cb * (
+                    (yy - xx) * sa * ca + xy * (ca**2 - sa**2)
+                ) + sb * (xz * sa - yz * ca)
+                hpl = h_thth - h_phph + cnst * self.lpl
+                hcr = 2 * h_thph + cnst * self.lcr
+                self.LGW = const * np.nansum(
+                    (hpl**2 + hcr**2)
+                    * self.observer_grid[:, :, 0, 0][..., None],
+                    axis=(0, 1),
+                )
 
+        else:
+            raise ValueError("No tensor provided")
+        self.LGW = self.LGW.to(u.erg / u.s)
         self.LGW.set(name="GW luminosity", label=r"$L_{\rm GW}$")
         self.EGW = np.nancumsum(self.LGW * dt).to(u.erg)
         self.EGW.set(name="GW energy", label=r"$E_{\rm GW}$")
@@ -1096,7 +1301,7 @@ class GWstrain:
             h_L=(h_+ + ih_\times)\sqrt{2}
         """
         self.hL_eq = (
-            (self.hple.value + self.hcre.unit * 1j)
+            (self.hple.value + self.hcre.value * 1j)
             / np.sqrt(2)
             * self.hple.unit
         )
@@ -1104,7 +1309,7 @@ class GWstrain:
             name="left-handed mode equatorial", label=r"$\mathcal{D}h_{L,eq}$"
         )
         self.hR_eq = (
-            (self.hple.value - self.hcre.unit * 1j)
+            (self.hple.value - self.hcre.value * 1j)
             / np.sqrt(2)
             * self.hple.unit
         )
@@ -1113,7 +1318,7 @@ class GWstrain:
         )
 
         self.hL_pol = (
-            (self.hplp.value + self.hcrp.unit * 1j)
+            (self.hplp.value + self.hcrp.value * 1j)
             / np.sqrt(2)
             * self.hplp.unit
         )
@@ -1121,7 +1326,7 @@ class GWstrain:
             name="left-handed mode polar", label=r"$\mathcal{D}h_{L,pol}$"
         )
         self.hR_pol = (
-            (self.hplp.value - self.hcrp.unit * 1j)
+            (self.hplp.value - self.hcrp.value * 1j)
             / np.sqrt(2)
             * self.hplp.unit
         )
