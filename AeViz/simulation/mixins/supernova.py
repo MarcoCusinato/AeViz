@@ -6,6 +6,7 @@ from functools import cached_property
 import numpy as np
 
 from AeViz.simulation.classes.gain_data import GainData
+from AeViz.simulation.classes.gws_data import GWsData
 from AeViz.simulation.classes.innercore_data import InnerCoreData
 from AeViz.simulation.classes.neutrinos import NeutrinoData
 from AeViz.simulation.classes.pns_data import PNSData
@@ -16,6 +17,7 @@ from AeViz.simulation.mixins.SimulationBase import SimulationCore
 from AeViz.units import aerray, u
 from AeViz.utils.decorators.grid import get_grid
 from AeViz.utils.decorators.simulation import hdf_isopen, smooth
+from AeViz.utils.files.file_utils import create_series
 
 
 class SupernovaMethods(SimulationCore):
@@ -128,6 +130,20 @@ class SupernovaMethods(SimulationCore):
         )
         return mflux
 
+    @smooth
+    def isodensity_radii(self, comp: float | aerray, **kwargs):
+        dd = self.profiles.density()
+        if not isinstance(comp, aerray):
+            comp = comp * dd.data.unit
+        indx = np.argmax(dd.data <= comp)
+        rr = dd.radius[indx]
+        rr.set(
+            name=f"isodensity_line_{comp.to(u.g / u.cm**3).value:2e}",
+            label=f"$R_{comp.to(u.g / u.cm**3).value:2e}$",
+            limits=[0, 1e8],
+        )
+        return create_series(dd.time, rr)
+
     @cached_property
     def PNScore(self) -> PNSCoreData | None:
         """
@@ -236,3 +252,14 @@ class SupernovaMethods(SimulationCore):
             )
         except ValueError:
             return None
+
+    @cached_property
+    def GWs(self) -> GWsData | None:
+        return GWsData(
+            self.load_log_file("grw.dat"),
+            self.log_path,
+            self.storage_path,
+            self.tob,
+            self.dim,
+            self,
+        )

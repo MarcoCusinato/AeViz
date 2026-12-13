@@ -123,7 +123,7 @@ class MagneticFieldsMethods(SimulationCore):
             b.set(
                 label=r"$B_\mathrm{pol}$",
                 name="B_pol",
-                limits=[-1e15, 1e15],
+                limits=[1e10, 1e15],
                 log=True,
                 cmap="inferno",
             )

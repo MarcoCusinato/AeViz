@@ -1,9 +1,12 @@
+from typing import Literal
+
 import numpy as np
 
 from AeViz.simulation.mixins.SimulationBase import SimulationCore
 from AeViz.units import aerray, u
 from AeViz.utils.decorators.grid import get_grid
 from AeViz.utils.decorators.simulation import finite_differences, smooth
+from AeViz.utils.files.string_utils import merge_strings
 from AeViz.utils.math_utils import IDL_derivative, function_average
 
 
@@ -242,3 +245,102 @@ class InstabilitiesMethods(SimulationCore):
             limits=[-10, 3e3],
         )
         return kappa
+
+    @get_grid
+    @smooth
+    @finite_differences
+    def Solberg_Hoiland(self, file_name, **kwargs):
+        so = self.BV_frequency(file_name) + self.epicyclic_frequency(file_name)
+        so.set(
+            name="soldberg hoiland criterion",
+            label=r"$\omega^2_{\rm SH}$",
+            limits=[-1e5, 1e5],
+            cmap="seismic",
+            log=True,
+        )
+        return so
+
+    @get_grid
+    @smooth
+    @finite_differences
+    def vorticity(
+        self,
+        file_name,
+        comp: Literal["x", "y", "z", "magnitude"] = "magnitude",
+        **kwargs,
+    ):
+        vr = self.radial_velocity(file_name)
+        vt = self.theta_velocity(file_name)
+        vp = self.phi_velocity(file_name)
+        curl_v = self.grid.curl([vr, vt, vp])
+        if comp == "magnitude":
+            vort = np.sqrt(curl_v[0] ** 2 + curl_v[1] ** 2 + curl_v[2] ** 2)
+            vort.set(
+                name="vorticity_magnitude",
+                label=r"$|\omega|$",
+                cmap="magma",
+                limits=[1e0, 1e4],
+                log=True,
+            )
+            return vort
+        elif comp in ["x", "y", "z"]:
+            vort = self.grid.project(curl_v, comp)
+            vort.set(
+                name=f"vorticity_{comp}",
+                label=merge_strings(r"$\omega_$", f"${comp}$"),
+                cmap="bwr",
+                limits=[-1e3, 1e3],
+                log=True,
+            )
+            return vort
+        raise ValueError(f"{comp} not available.")
+
+    @get_grid
+    @smooth
+    @finite_differences
+    def vortensity(
+        self,
+        file_name,
+        comp: Literal["x", "y", "z", "magnitude"] = "magnitude",
+        **kwargs,
+    ):
+        rho = self.density(file_name)
+        vort = self.vorticity(file_name, comp=comp)
+        nm, lb = (
+            vort.name.replace("vorticity", "vortensity"),
+            vort.label.replace(r"\omega", r"\xi"),
+        )
+        cm = "gray" if comp == "magnitude" else "seismic"
+        lm = [1e5, 1e13] if comp == "magnitude" else [-1e14, 1e14]
+        lg = True
+        vt = vort / rho
+        vt.set(
+            name=nm,
+            label=lb,
+            cmap=cm,
+            limits=lm,
+            log=lg,
+        )
+        return vt
+
+    @get_grid
+    @smooth
+    @finite_differences
+    def enstropy(
+        self,
+        file_name,
+        **kwargs,
+    ):
+        vr = self.radial_velocity(file_name)
+        vt = self.theta_velocity(file_name)
+        vp = self.phi_velocity(file_name)
+        curl_v = self.grid.curl([vr, vt, vp])
+        enstrophy = 0.5 * (curl_v[0] ** 2 + curl_v[1] ** 2 + curl_v[2] ** 2)
+        enstrophy.set(
+            name="enstrophy",
+            label=r"$\varepsilon$",
+            cmap="inferno",
+            limits=[1e0, 1e8],
+            log=True,
+        )
+        return enstrophy

@@ -110,6 +110,10 @@ class SimulationCore:
     def hdf_file_list(self):
         return self.__hdf_file_list
 
+    @property
+    def log_path(self):
+        return self.__log_path
+
     def open_timestep(self, file_name: str) -> None:
         """
         Opens the corresponding binary file if exists. If it is already
