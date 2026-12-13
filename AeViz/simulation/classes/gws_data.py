@@ -5,32 +5,38 @@ from typing import Literal
 
 import numpy as np
 
-from AeViz.simulation.classes.pns_data import PNSData
+from AeViz.simulation.simulation_old import Simulation
 from AeViz.units import aerray, aeseries, u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
 from AeViz.utils.files.file_utils import (
     find_column_changing_line,
     load_asd,
-    load_file,
 )
-from AeViz.utils.physics.GW_utils import GW_strain, gws_modes_coeff
+from AeViz.utils.physics.GW_utils import (
+    GW_neutrinos,
+    GW_strain,
+    calculate_h,
+    gws_modes_coeff,
+)
 
 
 class GWsData:
     def __init__(
         self,
+        file: np.array,
         path: str,
         postprocessing_path: str,
         tob: aerray,
         dim: int,
-        pns: PNSData,
+        simulation: Simulation,
     ):
-        self.__fname = "grw.dat"
         self.__post_fname = "GWs_postprocessing.h5"
+        self.__neutrino_fname = "neutrino_postprocessing.h5"
         self.tob = tob
         self.__path = path
+        self.__fname = "grw.dat"
         self.__dim = dim
-        self.__pns = pns
+        self.__sim = simulation
         self.__full_pppath = None
         if isinstance(postprocessing_path, list):
             for pp in postprocessing_path:
@@ -44,14 +50,17 @@ class GWsData:
             ):
                 self.__post_path = postprocessing_path
                 self.__full_pppath = os.path.join(pp, self.__post_fname)
-
+        self.__has_neu = os.path.exists(
+            os.path.join(self.__post_path, self.__neutrino_fname)
+        )
         self.__pp = not self.__full_pppath is None
-        self.__gws = None
-        self.__gwsdata = load_file(self.__path, self.__fname)[:-50, :]
+        self.__gws = {}
+        self.__gwsdata = file[:-50, :]
         self.__gws_param = {
             "col_change": find_column_changing_line(self.__path, self.__fname),
             "lower_refinement": False,
             "zero_correction": True,
+            "col": 0,
         }
 
     @smooth
@@ -96,12 +105,13 @@ class GWsData:
         ccol = self.__gws_param["col"]
 
         if (
-            self.__gws is None
+            "matter" not in self.__gws
             or low_ref != lower_refinement
             or ze_corr != zero_correction
             or col != ccol
         ):
-            ## get the data, to avoid spikes at the end we neglect the last points
+            ## get the data, to avoid spikes at the end we neglect the
+            # last points
             column_change_list = self.__gws_param["col_change"]
             ## update the parameters
             self.__gws_param["col"] = col
@@ -113,7 +123,7 @@ class GWsData:
             elif len(column_change_list) == 1:
                 column_change = column_change_list[0]
             else:
-                column_change = None
+                column_change = 0
             if column_change < 3:
                 column_change = None
 
@@ -130,8 +140,8 @@ class GWsData:
                 index = np.argmax((self.__gwsdata[:, 2] - self.tob) >= -0.01)
             else:
                 index = None
-            self.__gws = GW_strain(
-                self.dim,
+            self.__gws["matter"] = GW_strain(
+                self.__dim,
                 column_change,
                 self.__gwsdata,
                 index,
@@ -143,11 +153,89 @@ class GWsData:
             kwargs["comp"] = "all"
         if distance:
             if not isinstance(distance, aerray):
-                distance *= self.__gws.hple.unit
+                distance *= self.__gws["matter"].hple.unit
             self.__gws.set_distance(distance)
-            return self.__gws.get_polarisation(kwargs["comp"], True)
+            return self.__gws["matter"].get_polarisation(kwargs["comp"], True)
         else:
-            return self.__gws.get_polarisation(kwargs["comp"], False)
+            return self.__gws["matter"].get_polarisation(kwargs["comp"], False)
+
+    @smooth
+    @derive
+    @sum_tob
+    def neutrino_strain(
+        self,
+        flavour: Literal["nue", "nua", "nux", "tot"],
+        distance: aerray | None = None,
+        tob_corrected: bool = True,
+        **kwargs,
+    ) -> aeseries | list[aeseries]:
+        if not self.__has_neu:
+            raise ValueError(
+                "No neutrino postprocessing found, please run it."
+            )
+        if flavour not in self.__gws:
+            if flavour != "tot":
+                self.__gws[flavour] = GW_neutrinos(
+                    self.__dim,
+                    self.__post_path,
+                    self.__neutrino_fname,
+                    distance,
+                    True,
+                    flavour,
+                )
+            else:
+                flv = ["nue", "nua", "nux"]
+                for fl in flv:
+                    if not fl in self.__gws:
+                        self.__gws[fl] = GW_neutrinos(
+                            self.__dim,
+                            self.__post_path,
+                            self.__neutrino_fname,
+                            distance,
+                            True,
+                            fl,
+                        )
+                self.__gws[flavour] = (
+                    self.__gws["nue"]
+                    + self.__gws["nua"]
+                    + 4 * self.__gws["nux"]
+                )
+        if not "comp" in kwargs:
+            kwargs["comp"] = "all"
+        if distance:
+            if not isinstance(distance, aerray):
+                distance *= self.__gws[flavour].hple.unit
+            self.__gws.set_distance(distance)
+            return self.__gws[flavour].get_polarisation(kwargs["comp"], True)
+        else:
+            return self.__gws[flavour].get_polarisation(kwargs["comp"], False)
+
+    @smooth
+    @derive
+    @sum_tob
+    def total_strain(
+        self,
+        distance: aerray | None = None,
+        tob_corrected: bool = True,
+        **kwargs,
+    ) -> aeseries | list[aeseries]:
+        if not self.__has_neu:
+            raise ValueError(
+                "No neutrino postprocessing found, please run it."
+            )
+        if "total" not in self.__gws:
+            self.strain()
+            self.neutrino_strain(flavour="tot")
+            self.__gws["total"] = self.__gws["matter"] + self.__gws["tot"]
+        if not "comp" in kwargs:
+            kwargs["comp"] = "all"
+        if distance:
+            if not isinstance(distance, aerray):
+                distance *= self.__gws["total"].hple.unit
+            self.__gws.set_distance(distance)
+            return self.__gws["total"].get_polarisation(kwargs["comp"], True)
+        else:
+            return self.__gws["total"].get_polarisation(kwargs["comp"], False)
 
     @smooth
     @derive
@@ -180,21 +268,73 @@ class GWsData:
             energy spectra and frequency for that los
 
         """
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
         kwargs["apply_window"] = window_type is not None
         kwargs["window_type"] = window_type
 
-        self.__gws.set_fft_config(**kwargs)
+        self.__gws["matter"].set_fft_config(**kwargs)
         if "eq" in comp:
             los = "eq"
         else:
             los = "pol"
         if time_range:
-            istart = np.argmax(self.__gws.time >= time_range[0])
-            istop = np.argmax(self.__gws.time >= time_range[1])
-            return self.__gws[istart:istop].get_dEdf(los=los)
-        return self.__gws.get_dEdf(los=los)
+            istart = np.argmax(self.__gws["matter"].time >= time_range[0])
+            istop = np.argmax(self.__gws["matter"].time >= time_range[1])
+            return self.__gws["matter"][istart:istop].get_dEdf(los=los)
+        return self.__gws["matter"].get_dEdf(los=los)
+
+    @smooth
+    @derive
+    def neutrino_dE_df(
+        self,
+        comp: Literal["eq", "h+eq", "hxeq", "pol", "h+pol", "hxpol"] = "eq",
+        time_range: list | None = None,
+        window_type: str | None = "tail",
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+        **kwargs,
+    ) -> aeseries:
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+        kwargs["apply_window"] = window_type is not None
+        kwargs["window_type"] = window_type
+
+        self.__gws[flavour].set_fft_config(**kwargs)
+        if "eq" in comp:
+            los = "eq"
+        else:
+            los = "pol"
+        if time_range:
+            istart = np.argmax(self.__gws[flavour].time >= time_range[0])
+            istop = np.argmax(self.__gws[flavour].time >= time_range[1])
+            return self.__gws[flavour][istart:istop].get_dEdf(los=los)
+        return self.__gws[flavour].get_dEdf(los=los)
+
+    @smooth
+    @derive
+    def total_dE_df(
+        self,
+        comp: Literal["eq", "h+eq", "hxeq", "pol", "h+pol", "hxpol"] = "eq",
+        time_range: list | None = None,
+        window_type: str | None = "tail",
+        **kwargs,
+    ) -> aeseries:
+        if "total" not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+            self.strain()
+        kwargs["apply_window"] = window_type is not None
+        kwargs["window_type"] = window_type
+
+        self.__gws["total"].set_fft_config(**kwargs)
+        if "eq" in comp:
+            los = "eq"
+        else:
+            los = "pol"
+        if time_range:
+            istart = np.argmax(self.__gws["total"].time >= time_range[0])
+            istop = np.argmax(self.__gws["total"].time >= time_range[1])
+            return self.__gws["total"][istart:istop].get_dEdf(los=los)
+        return self.__gws["total"].get_dEdf(los=los)
 
     @smooth
     @derive
@@ -237,24 +377,96 @@ class GWsData:
             characteristic strain and frequency
         """
 
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
-        self.__gws.set_distance(distance)
+        self.__gws["matter"].set_distance(distance)
         kwargs["apply_window"] = window_type is not None
         kwargs["window_type"] = window_type
 
-        self.__gws.set_fft_config(**kwargs)
+        self.__gws["matter"].set_fft_config(**kwargs)
         if "eq" in comp:
             los = "eq"
         else:
             los = "pol"
         if time_range:
-            istart = np.argmax(self.__gws.time >= time_range[0])
-            istop = np.argmax(self.__gws.time >= time_range[1])
-            return self.__gws[istart:istop].get_characteristic_strain(
+            istart = np.argmax(self.__gws["matter"].time >= time_range[0])
+            istop = np.argmax(self.__gws["matter"].time >= time_range[1])
+            return self.__gws["matter"][
+                istart:istop
+            ].get_characteristic_strain(
                 los=los, mode=type, divide_by_frequency=divide_by_frequency
             )
-        return self.__gws.get_characteristic_strain(
+        return self.__gws["matter"].get_characteristic_strain(
+            los=los, mode=type, divided_by_frequency=divide_by_frequency
+        )
+
+    @smooth
+    @derive
+    def neutrino_hchar(
+        self,
+        comp: Literal["eq", "h+eq", "hxeq", "polh+pol", "hxpol"] = "eq",
+        time_range: list | None = None,
+        window_type: str | None = "tail",
+        distance: aerray = (10 * u.kpc),
+        divide_by_frequency: bool = True,
+        type: str = "fft",
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+        **kwargs,
+    ) -> aeseries:
+
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+        self.__gws[flavour].set_distance(distance)
+        kwargs["apply_window"] = window_type is not None
+        kwargs["window_type"] = window_type
+
+        self.__gws[flavour].set_fft_config(**kwargs)
+        if "eq" in comp:
+            los = "eq"
+        else:
+            los = "pol"
+        if time_range:
+            istart = np.argmax(self.__gws[flavour].time >= time_range[0])
+            istop = np.argmax(self.__gws[flavour].time >= time_range[1])
+            return self.__gws[flavour][istart:istop].get_characteristic_strain(
+                los=los, mode=type, divide_by_frequency=divide_by_frequency
+            )
+        return self.__gws[flavour].get_characteristic_strain(
+            los=los, mode=type, divided_by_frequency=divide_by_frequency
+        )
+
+    @smooth
+    @derive
+    def total_hchar(
+        self,
+        comp: Literal["eq", "h+eq", "hxeq", "polh+pol", "hxpol"] = "eq",
+        time_range: list | None = None,
+        window_type: str | None = "tail",
+        distance: aerray = (10 * u.kpc),
+        divide_by_frequency: bool = True,
+        type: str = "fft",
+        **kwargs,
+    ) -> aeseries:
+
+        if "total" not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+            self.strain()
+        self.__gws["total"].set_distance(distance)
+        kwargs["apply_window"] = window_type is not None
+        kwargs["window_type"] = window_type
+
+        self.__gws["total"].set_fft_config(**kwargs)
+        if "eq" in comp:
+            los = "eq"
+        else:
+            los = "pol"
+        if time_range:
+            istart = np.argmax(self.__gws["total"].time >= time_range[0])
+            istop = np.argmax(self.__gws["total"].time >= time_range[1])
+            return self.__gws["total"][istart:istop].get_characteristic_strain(
+                los=los, mode=type, divide_by_frequency=divide_by_frequency
+            )
+        return self.__gws["total"].get_characteristic_strain(
             los=los, mode=type, divided_by_frequency=divide_by_frequency
         )
 
@@ -275,9 +487,34 @@ class GWsData:
         aeseries
             Contains the GW luminosity evolution over time
         """
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
-        return self.__gws.get_luminosity()
+        return self.__gws["matter"].get_luminosity()
+
+    @smooth
+    @derive
+    @sum_tob
+    def neutrino_luminosity(
+        self,
+        tob_corrected: bool = True,
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+        **kwargs,
+    ) -> aeseries:
+
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+        return self.__gws[flavour].get_luminosity()
+
+    @smooth
+    @derive
+    @sum_tob
+    def total_luminosity(
+        self, tob_corrected: bool = True, **kwargs
+    ) -> aeseries:
+        if "total" not in self.__gws:
+            self.strain()
+            self.neutrino_strain(flavour="tot")
+        return self.__gws["total"].get_luminosity()
 
     @smooth
     @sum_tob
@@ -295,9 +532,33 @@ class GWsData:
         aeseries
             contains the evolution time and the GW energy.
         """
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
-        return self.__gws.get_energy()
+        return self.__gws["matter"].get_energy()
+
+    @smooth
+    @sum_tob
+    def neutrino_energy(
+        self,
+        tob_corrected: bool = True,
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+        **kwargs,
+    ) -> aeseries:
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+        return self.__gws[flavour].get_energy()
+
+    @smooth
+    @sum_tob
+    def total_energy(
+        self,
+        tob_corrected: bool = True,
+        **kwargs,
+    ) -> aeseries:
+        if "total" not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+            self.strain()
+        return self.__gws["total"].get_energy()
 
     def Deltah(
         self,
@@ -350,10 +611,76 @@ class GWsData:
                 the flag return_indices is set to True returns also the indices
                 of the intersections
         """
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
 
-        gws = self._Simulation__gws
+        gws = self.__gws["matter"]
+        if detrend:
+            gws = gws.copy()
+            gws.detrend()
+        if distance is not None:
+            gws.set_distance(distance)
+            dimensionless = True
+        else:
+            dimensionless = False
+
+        return gws.range_strain_width(
+            peak=peak,
+            comp=comp,
+            time_range=time_range,
+            tol=tol,
+            dimensionless=dimensionless,
+            return_indices=return_indices,
+        )
+
+    def neutrino_Deltah(
+        self,
+        peak: Literal["bounce", "max"] = "bounce",
+        comp: Literal["h+eq", "h+pol", "hxeq", "hxpol"] = "h+eq",
+        time_range: list[aerray | float] | None = None,
+        tol: float = 0.05,
+        distance: aerray | None = None,
+        return_indices: Literal[True, False] = False,
+        detrend: bool = True,
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+    ) -> aerray | tuple[aerray, list[int]]:
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+
+        gws = self.__gws[flavour]
+        if detrend:
+            gws = gws.copy()
+            gws.detrend()
+        if distance is not None:
+            gws.set_distance(distance)
+            dimensionless = True
+        else:
+            dimensionless = False
+
+        return gws.range_strain_width(
+            peak=peak,
+            comp=comp,
+            time_range=time_range,
+            tol=tol,
+            dimensionless=dimensionless,
+            return_indices=return_indices,
+        )
+
+    def total_Deltah(
+        self,
+        peak: Literal["bounce", "max"] = "bounce",
+        comp: Literal["h+eq", "h+pol", "hxeq", "hxpol"] = "h+eq",
+        time_range: list[aerray | float] | None = None,
+        tol: float = 0.05,
+        distance: aerray | None = None,
+        return_indices: Literal[True, False] = False,
+        detrend: bool = True,
+    ) -> aerray | tuple[aerray, list[int]]:
+        if "total" not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+            self.strain()
+
+        gws = self.__gws["total"]
         if detrend:
             gws = gws.copy()
             gws.detrend()
@@ -421,10 +748,63 @@ class GWsData:
             and the absolute value of the spectrum. aerray of the maximum
             frequency of the oscillation
         """
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
 
-        gws = self.__gws
+        gws = self.__gws["matter"]
+        if detrend:
+            gws = gws.copy()
+            gws.detrend()
+        return gws.frequency_of_peak(
+            peak=peak,
+            comp=comp,
+            time_range=time_range,
+            normalised=normalised,
+            return_max=return_max,
+        )
+
+    def neutrino_peak_frequencies(
+        self,
+        peak: Literal["bounce", "max"] = "bounce",
+        comp: Literal["h+eq", "h+pol", "hxeq", "hxpol"] = "h+eq",
+        time_range: list[aerray | float] | None = None,
+        tol: float = 0.05,
+        normalised: bool = False,
+        return_max: Literal[False] = False,
+        detrend: bool = True,
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+    ) -> aeseries | aerray:
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+
+        gws = self.__gws[flavour]
+        if detrend:
+            gws = gws.copy()
+            gws.detrend()
+        return gws.frequency_of_peak(
+            peak=peak,
+            comp=comp,
+            time_range=time_range,
+            normalised=normalised,
+            return_max=return_max,
+        )
+
+    def total_peak_frequencies(
+        self,
+        peak: Literal["bounce", "max"] = "bounce",
+        comp: Literal["h+eq", "h+pol", "hxeq", "hxpol"] = "h+eq",
+        time_range: list[aerray | float] | None = None,
+        tol: float = 0.05,
+        normalised: bool = False,
+        return_max: Literal[False] = False,
+        detrend: bool = True,
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+    ) -> aeseries | aerray:
+        if "total" not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+            self.strain()
+
+        gws = self.__gws["total"]
         if detrend:
             gws = gws.copy()
             gws.detrend()
@@ -470,21 +850,91 @@ class GWsData:
             In the 3D simulation the polarisations are ordered as:
                 h_pl_e, h_pl_p, h_cr_e, h_cr_p
         """
-        if self.__gws is None:
+        if "matter" not in self.__gws:
             self.strain()
         dimless = False
         if distance is not None:
-            self.__gws.set_distance(distance)
+            self.__gws["matter"].set_distance(distance)
             dimless = True
         if self.__dim == 1:
             print("And also no spectrogram for you :'(\nごめんなさい")
             return None
         elif self.__dim == 2:
-            return self.__gws.get_polarisation(
-                comp="all", dimensionless=dimless
-            ).stft(window_size=window_size, scale_to=scale_to, **kwargs)
+            return (
+                self.__gws["matter"]
+                .get_polarisation(comp="all", dimensionless=dimless)
+                .stft(window_size=window_size, scale_to=scale_to, **kwargs)
+            )
         else:
-            pols = self.__gws.get_polarisation(
+            pols = self.__gws["matter"].get_polarisation(
+                comp="all", dimensionless=dimless
+            )
+            return [
+                h.stft(window_size=window_size, scale_to=scale_to, **kwargs)
+                for h in pols
+            ]
+
+    @sum_tob
+    def neutrino_spectrogram(
+        self,
+        distance: aerray | None = None,
+        window_size: aerray = aerray(10, u.ms),
+        tob_corrected: bool = True,
+        scale_to: Literal["magnitude", "psd"] = "magnitude",
+        flavour: Literal["nue", "nua", "nux", "tot"] = "tot",
+        **kwargs,
+    ) -> aeseries | list[aeseries]:
+        if flavour not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+        dimless = False
+        if distance is not None:
+            self.__gws[flavour].set_distance(distance)
+            dimless = True
+        if self.__dim == 1:
+            print("And also no spectrogram for you :'(\nごめんなさい")
+            return None
+        elif self.__dim == 2:
+            return (
+                self.__gws[flavour]
+                .get_polarisation(comp="all", dimensionless=dimless)
+                .stft(window_size=window_size, scale_to=scale_to, **kwargs)
+            )
+        else:
+            pols = self.__gws[flavour].get_polarisation(
+                comp="all", dimensionless=dimless
+            )
+            return [
+                h.stft(window_size=window_size, scale_to=scale_to, **kwargs)
+                for h in pols
+            ]
+
+    @sum_tob
+    def total_spectrogram(
+        self,
+        distance: aerray | None = None,
+        window_size: aerray = aerray(10, u.ms),
+        tob_corrected: bool = True,
+        scale_to: Literal["magnitude", "psd"] = "magnitude",
+        **kwargs,
+    ) -> aeseries | list[aeseries]:
+        if "total" not in self.__gws:
+            self.neutrino_strain(flavour="tot")
+            self.strain()
+        dimless = False
+        if distance is not None:
+            self.__gws["total"].set_distance(distance)
+            dimless = True
+        if self.__dim == 1:
+            print("And also no spectrogram for you :'(\nごめんなさい")
+            return None
+        elif self.__dim == 2:
+            return (
+                self.__gws["total"]
+                .get_polarisation(comp="all", dimensionless=dimless)
+                .stft(window_size=window_size, scale_to=scale_to, **kwargs)
+            )
+        else:
+            pols = self.__gws["total"].get_polarisation(
                 comp="all", dimensionless=dimless
             )
             return [
@@ -520,18 +970,37 @@ class GWsData:
         """
 
         md = gws_modes_coeff[mode]
-        r = self.__pns.radius(rad="avg")
-        m = self.__pns.mass()
+        r = self.__sim.PNS.radius(rad="avg")
+        m = self.__sim.PNS.mass()
         x = (
             m.data.to(u.Msun).value ** md["mexp"]
             / r.data.to(u.km).value ** md["rexp"]
         )
         if mode == "2g3_torres":
-            rhoC = self.__profiles.density()
-            pC = self.__profiles.gas_pressure()
+            rhoC = self.__sim.profiles.density()
+            pC = self.__sim.profiles.gas_pressure()
             x = x * pC.data[0, :].value / rhoC.data[0, :].value ** 2.5
         val = md["a"] + md["b"] * x + md["c"] * x**2 + md["d"] * x**3
         frequency = aerray(
             val, u.Hz, md["nm"], md["lb"], None, [val.min(), val.max()], False
         )
         return aeseries(frequency, time=m.time.copy())
+
+    @smooth
+    @sum_tob
+    def hydro_strain(
+        self,
+        distance: aerray | None = None,
+        tob_corrected: bool = True,
+        comp: Literal["h+eq", "hxeq", "h+pol"] = "h+eq",
+        **kwargs,
+    ):
+        return calculate_h(
+            simulation=self.__sim,
+            D=distance,
+            THETA=kwargs.get("theta", None),
+            PHI=kwargs.get("phi", None),
+            comp=comp,
+            pol=kwargs.get("polarisation", comp),
+            **kwargs,
+        )

@@ -233,7 +233,9 @@ class ProfilesData:
     @create_profile_series
     def magnetic_field(
         self,
-        comp: Literal["r", "theta", "phi", "tot"] = "tot",
+        comp: Literal[
+            "r", "theta", "phi", "poloidal", "toroidal", "tot"
+        ] = "tot",
         tob_corrected=True,
         **kwargs,
     ):
@@ -262,7 +264,85 @@ class ProfilesData:
                 "/magnetic_field_radial_profile",
                 False,
             )
+        elif comp == "toroidal":
+            if self.__dim == 2:
+                b = load_dataset(
+                    self.__path,
+                    self.__fname,
+                    "/magnetic_field_phi_profile",
+                    False,
+                )
+                b.set(
+                    name="B_tor",
+                    label=r"$B_\mathrm{tor}$",
+                    cmap="coolwarm",
+                )
+                return b
+            else:
+                return load_dataset(
+                    self.__path,
+                    self.__fname,
+                    "/magnetic_field_toroidal_profile",
+                    False,
+                )
+        elif comp == "poloidal":
+            if self.__dim == 2:
+                b = np.sqrt(
+                    load_dataset(
+                        self.__path,
+                        self.__fname,
+                        "/magnetic_field_radial_profile",
+                        False,
+                    )
+                    ** 2
+                    + load_dataset(
+                        self.__path,
+                        self.__fname,
+                        "/magnetic_field_theta_profile",
+                        False,
+                    )
+                    ** 2
+                )
+                b.set(
+                    name="B_pol",
+                    label=r"$B_\mathrm{pol}$",
+                    limits=[1e10, 1e15],
+                    cmap="inferno",
+                    log=True,
+                )
+                return b
+            else:
+                return load_dataset(
+                    self.__path,
+                    self.__fname,
+                    "/magnetic_field_poloidal_profile",
+                    False,
+                )
         raise ValueError("Component not available")
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def magnetic_energy(
+        self,
+        comp: Literal[
+            "r", "theta", "phi", "poloidal", "toroidal", "tot"
+        ] = "tot",
+        tob_corrected=True,
+        **kwargs,
+    ):
+        b = self.magnetic_field(comp)
+        lb, nm = b.label.replace("B", "E"), b.name.replace("B", "E")
+        bene = 0.5 * b**2 * self.__dV / c.mu0
+        bene.set(
+            label=lb,
+            name=nm,
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        return bene
 
     @profile_grid
     @derive
