@@ -369,7 +369,7 @@ class grid:
             av = av.value
         return av
 
-    def theta_profile(self, quantity):
+    def phi_profile(self, quantity):
         if self.dim < 2:
             raise ValueError("Only available for multi D.")
         if self.dim == 2:
