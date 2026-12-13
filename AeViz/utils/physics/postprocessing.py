@@ -444,7 +444,6 @@ def supernova_neutrino_postprocessing(
     index_phi = None
     weights = [[None, None], [None, None], [None, None]]
     indices_theta_avg = 0
-    domega_obs = None
     if simulation.dim > 1:
         index_theta = [
             np.argmax(simulation.grid.theta >= (dd * u.deg))
@@ -464,7 +463,7 @@ def supernova_neutrino_postprocessing(
         weights[1] = compute_weights(
             theta, phi, 0 * u.radian, 0 * u.radian, simulation.dim
         )
-        domega_obs, alpha, beta = build_obs_grid(256)
+        _, alpha, beta = build_obs_grid(64)
         weights[2] = compute_weights(theta, phi, alpha, beta, simulation.dim)
     neutrino_dict, neutrino_red_dict = declare_neutrino_dictionary(
         simulation.dim, index_theta
@@ -485,7 +484,6 @@ def supernova_neutrino_postprocessing(
             file_name,
             dOmega,
             weights,
-            domega_obs,
             index500,
             index_theta,
             indices_theta_avg,

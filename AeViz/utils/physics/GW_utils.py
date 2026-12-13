@@ -1,22 +1,25 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
 from AeViz.GWs import GWstrain
-from AeViz.simulation import Simulation
 from AeViz.spherical_harmonics.spherical_harmonics import SphericalHarmonics
 from AeViz.units import u
 from AeViz.units.aeseries import aerray, aeseries
 from AeViz.units.constants import constants as c
 from AeViz.utils.files.file_utils import (
     create_series,
+    load_dataset,
     load_hdf_to_dictionary,
 )
 from AeViz.utils.files.string_utils import merge_strings
 from AeViz.utils.math_utils import IDL_derivative
 from AeViz.utils.utils import check_existence
+
+if TYPE_CHECKING:
+    from AeViz.simulation import Simulation
 
 gws_modes_coeff = {
     "2f_torres": {
@@ -133,10 +136,10 @@ def GW_strain(
     if distance and not isinstance(distance, aerray):
         distance = distance * u.cm
     if sim_dim == 1:
-        return GW_strain_1D(data)
+        return __GW_strain_1D(data)
     elif sim_dim == 2:
         return GWstrain(
-            correct_zero(2, GW_strain_2D(data[::ref, :]), index),
+            __correct_zero(2, __GW_strain_2D(data[::ref, :]), index),
             u.s,
             u.cm,
             distance,
@@ -144,12 +147,14 @@ def GW_strain(
             tob,
         )
     else:
-        GWs, comps = GW_strain_3D(data)
+        GWs, comps = __GW_strain_3D(data)
         if column_change is not None:
-            GWs[:column_change, 1] = GW_strain_2D(data)[:column_change, 1]
+            GWs[:column_change, 1] = __GW_strain_2D(data)[:column_change, 1]
             GWs[: column_change - 1, 2:] = np.zeros((column_change - 1, 3))
-            GWs = match_remap(remove_3D_spikes(GWs, column_change), column_change)
-            GWs = correct_zero(3, GWs[::ref, :], index)
+            GWs = __match_remap(
+                __remove_3D_spikes(GWs, column_change), column_change
+            )
+            GWs = __correct_zero(3, GWs[::ref, :], index)
             comps = comps[::ref, :]
         return GWstrain(
             GWs,
@@ -167,11 +172,11 @@ def GW_strain(
         )
 
 
-def GW_strain_1D(data):
+def __GW_strain_1D(data):
     print("No GW for you :'(")
 
 
-def GW_strain_2D(data: np.ndarray) -> np.ndarray:
+def __GW_strain_2D(data: np.ndarray) -> np.ndarray:
     """
     Computes the GW strain for a 2D simulation computed as the time
     derivative of the matter NE220.
@@ -194,7 +199,7 @@ def GW_strain_2D(data: np.ndarray) -> np.ndarray:
     return GWs
 
 
-def GW_strain_3D(data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def __GW_strain_3D(data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     r"""
     Computes the GW strain as the first time detivative of the
     quadrupolar tensor component as
@@ -248,7 +253,9 @@ def GW_strain_3D(data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return GWs, comp
 
 
-def correct_zero(sim_dim: int, GWs: np.ndarray, index: int | None) -> np.ndarray:
+def __correct_zero(
+    sim_dim: int, GWs: np.ndarray, index: int | None
+) -> np.ndarray:
     """
     Some GWs display aconstant displacement from 0 due to high negative
     velocities at the outer boundary of the computational domain.
@@ -283,7 +290,7 @@ def correct_zero(sim_dim: int, GWs: np.ndarray, index: int | None) -> np.ndarray
         return GWs
 
 
-def remove_3D_spikes(GWs: np.ndarray, index: int) -> np.ndarray:
+def __remove_3D_spikes(GWs: np.ndarray, index: int) -> np.ndarray:
     """
     Around the 2D-3D matching there are spikes at least in some cases,
     let's try to remove them.
@@ -307,7 +314,7 @@ def remove_3D_spikes(GWs: np.ndarray, index: int) -> np.ndarray:
     return GWs
 
 
-def match_remap(GWs: np.ndarray, index: int) -> np.ndarray:
+def __match_remap(GWs: np.ndarray, index: int) -> np.ndarray:
     """
     In some cases the pre bounce 2d evolution and the post 2d evolution
     of the GW signal are not matched because of high velocities at the
@@ -331,6 +338,67 @@ def match_remap(GWs: np.ndarray, index: int) -> np.ndarray:
         )
         GWs[index:, igws] += diff
     return GWs
+
+
+def GW_neutrinos(
+    sim_dim: int,
+    path,
+    file_name,
+    distance: aerray | None,
+    tob_corrected: bool,
+    comp: str,
+) -> GWstrain:
+    assert sim_dim in [1, 2, 3], "Simulation MUST be 1, 2 or 3D."
+    if distance and not isinstance(distance, aerray):
+        distance = distance * u.cm
+    if sim_dim == 1:
+        return __GW_strain_1D(None)
+    else:
+        tm = load_dataset(path, file_name, "time", False)
+        time = np.linspace(tm.value.min(), tm.value.max(), len(tm))
+        dt = np.mean(np.diff(time))
+        if sim_dim == 2:
+            hdotpl = load_dataset(path, file_name, f"{comp}/hdot_eqpl", False)
+            hpl = np.nancumsum(np.interp(time, tm.value, hdotpl.value) * dt)
+            return GWstrain(
+                data=np.stack((time, hpl), axis=-1),
+                time_units=tm.unit,
+                strain_units=hdotpl.unit * tm.unit,
+                distance=distance,
+                tob_corrected=tob_corrected,
+                tob=None,
+                source="neutrino",
+            )
+        if sim_dim == 3:
+            "time, h+eq, h+pol, hxeq, hxpol"
+            hdotepl = load_dataset(path, file_name, f"{comp}/hdot_eqpl", False)
+            hdotecr = load_dataset(path, file_name, f"{comp}/hdot_eqcr", False)
+            hdotppl = load_dataset(
+                path, file_name, f"{comp}/hdot_polpl", False
+            )
+            hdotpcr = load_dataset(
+                path, file_name, f"{comp}/hdot_polcr", False
+            )
+            l2cr = load_dataset(path, file_name, f"{comp}/lcr", False)
+            l2pl = load_dataset(path, file_name, f"{comp}/lpl", False)
+            hepl = np.nancumsum(np.interp(time, tm.value, hdotepl.value) * dt)
+            hecr = np.nancumsum(np.interp(time, tm.value, hdotecr.value) * dt)
+            hppl = np.nancumsum(np.interp(time, tm.value, hdotppl.value) * dt)
+            hpcr = np.nancumsum(np.interp(time, tm.value, hdotpcr.value) * dt)
+            lcr = np.interp(time, tm.value, l2cr.value)
+            lpl = np.interp(time, tm.value, l2pl.value)
+            hh = np.stack((time, hepl, hppl, hecr, hpcr), axis=-1)
+            return GWstrain(
+                data=hh,
+                time_units=tm.unit,
+                strain_units=hdotpl.unit * tm.unit,
+                distance=distance,
+                tob_corrected=tob_corrected,
+                tob=None,
+                source="neutrino",
+                lpl=lpl,
+                lcr=lcr,
+            )
 
 
 ## ---------------------------------------------------------------------
@@ -422,7 +490,9 @@ def compute_SNR(
 ## ---------------------------------------------------------------------
 
 
-def calculate_h(simulation, D=1, THETA=np.pi / 2, PHI=0, comp=None, pol="eq", **kwargs):
+def calculate_h(
+    simulation, D=1, THETA=np.pi / 2, PHI=0, comp=None, pol="eq", **kwargs
+):
     """
     Calculates the h cross and x from postprocessing quantities for
     every timestep of a simulation.
@@ -502,14 +572,17 @@ def __get_correction_evolution(simulation, r, radius, amplitude):
                 if rs[2] not in ["avg", "max", "min", "full"]
                 else None
             )
-        r = (
-            getattr(simulation, rr)(rad=rt)
-            if rc is None
-            else getattr(simulation, rr)(rad=rt, comp=rc)
-        )
+        if "." in rr:
+            subclass = rr.split(".")
+            r = getattr(getattr(simulation, subclass[0]), rr[1])
+        else:
+            r = getattr(simulation, rr)
+        r = r(rad=rt) if rc is None else r(rad=rt, comp=rc)
         rindex = np.argmax(radius[None, :] >= r.data[:, None], axis=-1)
         corr = amplitude[rindex, np.arange(amplitude.shape[1])]
-        rindex = radius[:, None] * np.ones(r.data.shape)[None, :] <= r.data[None, :]
+        rindex = (
+            radius[:, None] * np.ones(r.data.shape)[None, :] <= r.data[None, :]
+        )
     elif isinstance(r, float):
         r = r * radius.unit
         rindex = np.argmax(radius >= r)
@@ -537,7 +610,9 @@ def __calculate_strain_2D(
     Derives ancd fixes the constants of the strain.
     """
     const = (
-        -0.125 * np.sqrt(15 / np.pi) * (c.G * 8 * np.pi**0.5 / (np.sqrt(15) * c.c**4))
+        -0.125
+        * np.sqrt(15 / np.pi)
+        * (c.G * 8 * np.pi**0.5 / (np.sqrt(15) * c.c**4))
     )
     if D is not None:
         if not isinstance(D, aerray):
@@ -568,10 +643,10 @@ def __calculate_strain_2D(
     out_strains = [create_series(time, data["full_hpleq"])]
     if len(radii) == 1:
         if not radii[0] in [
-            "PNS_core_radius-full",
-            "PNS_radius-full",
-            "innercore_radius-full",
-            "shock_radius-full",
+            "PNScore.radius-full",
+            "PNS.radius-full",
+            "innercore.radius-full",
+            "shock.radius-full",
         ]:
             corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii, radius, data["corr"]
@@ -595,25 +670,28 @@ def __calculate_strain_2D(
                 radii[0]
                 .replace("-full", "")
                 .replace("radius", "")
-                .replace("PNS_core", "core")
+                .replace("PNScore", "core")
+                .replace(".", "")
                 .lower()
                 + "_hpleq"
             )
             out_strains.append(create_series(time, data[rr]))
     elif len(radii) == 2:
-        if radii == ["PNS_core_radius-full", "PNS_radius-full"]:
+        if radii == ["PNScore.radius-full", "PNS.radius-full"]:
             out_strains.extend(
                 create_series(time, data["core_hpleq"], data["pns_env_hpleq"])
             )
-        elif radii == ["PNS_core_radius-full", "innercore_radius-full"]:
+        elif radii == ["PNScore.radius-full", "innercore.radius-full"]:
             out_strains.extend(
-                create_series(time, data["core_hpleq"], data["sonic_env_hpleq"])
+                create_series(
+                    time, data["core_hpleq"], data["sonic_env_hpleq"]
+                )
             )
-        elif radii == ["PNS_radius-full", "innercore_radius-full"]:
+        elif radii == ["PNS.radius-full", "innercore.radius-full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["out_pns_hpleq"])
             )
-        elif radii == ["PNS_radius-full", "shock_radius-full"]:
+        elif radii == ["PNS.radius-full", "shock.radius-full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["shocked_hpleq"])
             )
@@ -673,7 +751,7 @@ def __calculate_strain_2D(
             )
             return create_series(tm, otstr)
 
-        if radii[:2] == ["PNS_core_radius-full", "PNS_radius-full"]:
+        if radii[:2] == ["PNS.core_radius-full", "PNS.radius-full"]:
             out_strains.extend(
                 create_series(time, data["core_hpleq"], data["pns_env_hpleq"])
             )
@@ -690,9 +768,11 @@ def __calculate_strain_2D(
                     data["matter_strain"],
                 )
             )
-        elif radii[:2] == ["PNS_core_radius-full", "innercore_radius-full"]:
+        elif radii[:2] == ["PNScore.radius-full", "innercore.radius-full"]:
             out_strains.extend(
-                create_series(time, data["core_hpleq"], data["sonic_env_hpleq"])
+                create_series(
+                    time, data["core_hpleq"], data["sonic_env_hpleq"]
+                )
             )
             out_strains.extend(
                 __get_out_strain(
@@ -707,7 +787,7 @@ def __calculate_strain_2D(
                     data["matter_strain"],
                 )
             )
-        elif radii[:2] == ["PNS_radius-full", "innercore_radius-full"]:
+        elif radii[:2] == ["PNS.radius-full", "innercore.radius-full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["out_pns_hpleq"])
             )
@@ -724,7 +804,7 @@ def __calculate_strain_2D(
                     data["matter_strain"],
                 )
             )
-        elif radii[:2] == ["PNS_radius-full", "shock_radius-full"]:
+        elif radii[:2] == ["PNS.radius-full", "shock.radius-full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["shocked_hpleq"])
             )
@@ -870,17 +950,23 @@ def __compute_3D_partial_strain(
 ):
     if len(radii) == 1:
         if not radii[0] in [
-            "PNS_core_radius-full",
-            "PNS_radius-full",
-            "innercore_radius-full",
-            "shock_radius-full",
+            "PNScore.radius-full",
+            "PNS.radius-full",
+            "innercore.radius-full",
+            "shock.radius-full",
         ]:
             corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii, radius, data["corr"][:, m, :]
             )
 
             dd = __compute_partial_corrected_3D_strain(
-                data["matter_strain"][:, m, :], Ylm, time, None, corr_r1, None, mask_r1
+                data["matter_strain"][:, m, :],
+                Ylm,
+                time,
+                None,
+                corr_r1,
+                None,
+                mask_r1,
             )
             nm, lb, lg, cm, lm = (
                 "r1_hpleq",
@@ -894,7 +980,8 @@ def __compute_3D_partial_strain(
                 radii[0]
                 .replace("-full", "")
                 .replace("radius", "")
-                .replace("PNS_core", "core")
+                .replace("PNScore", "core")
+                .replace(".", "")
                 .lower()
                 + "_hpleq"
             )
@@ -909,31 +996,49 @@ def __compute_3D_partial_strain(
             out_strains[0].set(name=nm, label=lb, limits=lm, log=lg, cmap=cm)
     elif len(radii) == 2:
         to_compute = True
-        if radii == ["PNS_core_radius-full", "PNS_radius-full"]:
+        if radii == ["PNScore.radius-full", "PNS.radius-full"]:
             to_compute = False
             st1, st2 = "core_hpleq", "pns_env_hpleq"
-        elif radii == ["PNS_core_radius-full", "innercore_radius-full"]:
+        elif radii == ["PNScore.radius-full", "innercore.radius-full"]:
             to_compute = False
             st1, st2 = "core_hpleq", "sonic_env_hpleq"
-        elif radii == ["PNS_radius-full", "innercore_radius-full"]:
+        elif radii == ["PNS.radius-full", "innercore.radius-full"]:
             to_compute = False
             st1, st2 = "pns_hpleqout_pns_hpleq"
-        elif radii == ["PNS_radius-full", "shock_radius-full"]:
+        elif radii == ["PNS.radius-full", "shock.radius-full"]:
             to_compute = False
             st1, st2 = "pns_hpleq", "shocked_hpleq"
         if not to_compute:
             dd1 = data[st1][m, :]
-            nm1, lb1, lg1, cm1, lm1 = dd1.name, dd1.label, dd1.log, dd1.cmap, dd1.limits
+            nm1, lb1, lg1, cm1, lm1 = (
+                dd1.name,
+                dd1.label,
+                dd1.log,
+                dd1.cmap,
+                dd1.limits,
+            )
             dd1 = IDL_derivative(time, dd1) * Ylm
             dd2 = data[st2][m, :]
-            nm2, lb2, lg2, cm2, lm2 = dd2.name, dd2.label, dd2.log, dd2.cmap, dd2.limits
+            nm2, lb2, lg2, cm2, lm2 = (
+                dd2.name,
+                dd2.label,
+                dd2.log,
+                dd2.cmap,
+                dd2.limits,
+            )
             dd2 = IDL_derivative(time, dd2) * Ylm
         else:
             corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii[0], radius, data["corr"][:, m, :]
             )
             dd1 = __compute_partial_corrected_3D_strain(
-                data["matter_strain"][:, m, :], Ylm, time, None, corr_r1, None, mask_r1
+                data["matter_strain"][:, m, :],
+                Ylm,
+                time,
+                None,
+                corr_r1,
+                None,
+                mask_r1,
             )
             nm1, lb1, lg1, cm1, lm1 = (
                 "r1_hpleq",
@@ -967,9 +1072,13 @@ def __compute_3D_partial_strain(
             out_strains = [dd1, dd2]
         else:
             out_strains[0] += dd1
-            out_strains[0].set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
+            out_strains[0].set(
+                name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1
+            )
             out_strains[1] += dd2
-            out_strains[1].set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
+            out_strains[1].set(
+                name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2
+            )
     elif len(radii) == 3:
 
         def __get_out_strain(sim, rr, rin, co, tm, yl, mt_str):
@@ -981,16 +1090,20 @@ def __compute_3D_partial_strain(
             return create_series(tm, otstr)
 
         to_compute = True
-        if radii[:2] == ["PNS_core_radius-full", "PNS_radius-full"]:
+        if radii[:2] == ["PNScore.radius-full", "PNS.radius-full"]:
             to_compute = False
             st1, st2, st3 = "core_hpleq", "pns_env_hpleq", "PNS_radius-avg"
-        elif radii[:2] == ["PNS_core_radius-full", "innercore_radius-full"]:
+        elif radii[:2] == ["PNScore.radius-full", "innercore.radius-full"]:
             to_compute = False
             st1, st2, st3 = "core_hpleq", "sonic_env_hpleq", "PNS_radius-avg"
-        elif radii[:2] == ["PNS_radius-full", "innercore_radius-full"]:
+        elif radii[:2] == ["PNS.radius-full", "innercore.radius-full"]:
             to_compute = False
-            st1, st2, st3 = "pns_hpleq", "out_pns_hpleq", "innercore_radius-avg"
-        elif radii[:2] == ["PNS_radius-full", "shock_radius-full"]:
+            st1, st2, st3 = (
+                "pns_hpleq",
+                "out_pns_hpleq",
+                "innercore_radius-avg",
+            )
+        elif radii[:2] == ["PNS.radius-full", "shock.radius-full"]:
             to_compute = False
             st1, st2, st3 = "pns_hpleq", "shocked_hpleq", "shock_radius-avg"
         if to_compute:
@@ -998,7 +1111,13 @@ def __compute_3D_partial_strain(
                 simulation, radii[0], radius, data["corr"]
             )
             dd1 = __compute_partial_corrected_3D_strain(
-                data["matter_strain"][:, m, :], Ylm, time, None, corr_r1, None, mask_r1
+                data["matter_strain"][:, m, :],
+                Ylm,
+                time,
+                None,
+                corr_r1,
+                None,
+                mask_r1,
             )
             nm1, lb1, lg1, cm1, lm1 = (
                 "r1_hpleq",
@@ -1047,10 +1166,22 @@ def __compute_3D_partial_strain(
             )
         else:
             dd1 = data[st1][m, :]
-            nm1, lb1, lg1, cm1, lm1 = dd1.name, dd1.label, dd1.log, dd1.cmap, dd1.limits
+            nm1, lb1, lg1, cm1, lm1 = (
+                dd1.name,
+                dd1.label,
+                dd1.log,
+                dd1.cmap,
+                dd1.limits,
+            )
             dd1 = IDL_derivative(time, dd1) * Ylm
             dd2 = data[st2][m, :]
-            nm2, lb2, lg2, cm2, lm2 = dd2.name, dd2.label, dd2.log, dd2.cmap, dd2.limits
+            nm2, lb2, lg2, cm2, lm2 = (
+                dd2.name,
+                dd2.label,
+                dd2.log,
+                dd2.cmap,
+                dd2.limits,
+            )
             dd2 = IDL_derivative(time, dd2) * Ylm
             nm3, lb3, lg3, cm3, lm3 = (
                 "out_strain_hpleq",
@@ -1075,11 +1206,17 @@ def __compute_3D_partial_strain(
             out_strains = [dd1, dd2, dd3]
         else:
             out_strains[0] += dd1
-            out_strains[0].set(name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1)
+            out_strains[0].set(
+                name=nm1, label=lb1, limits=lm1, log=lg1, cmap=cm1
+            )
             out_strains[1] += dd2
-            out_strains[1].set(name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2)
+            out_strains[1].set(
+                name=nm2, label=lb2, limits=lm2, log=lg2, cmap=cm2
+            )
             out_strains[2] += dd3
-            out_strains[2].set(name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3)
+            out_strains[2].set(
+                name=nm3, label=lb3, limits=lm3, log=lg3, cmap=cm3
+            )
     return out_strains
 
 
@@ -1102,9 +1239,9 @@ def __calculate_strain_3D(
     else:
         add_lb = r"$\mathcal{D}$"
         D = 1 * u.dimensionless_unscaled
-    const = (
-        np.sqrt(2 / 3) * 8 * np.pi * c.G / (D * c.c**4 * 5) / u.s
-    )  ## the last u.s accounts  for the derivative that is missed on the in place swapping
+    const = np.sqrt(2 / 3) * 8 * np.pi * c.G / (D * c.c**4 * 5) / u.s
+    ## the last u.s accounts  for the derivative that is missed on
+    ## the in place swapping
     harmonics = SphericalHarmonics()
     if comp is not None:
         if "pol" in comp or "polar" in comp:
@@ -1122,7 +1259,10 @@ def __calculate_strain_3D(
             PHI = PHI * u.radian
         if not isinstance(THETA, aerray):
             THETA = THETA * u.radian
-        comp = f"{THETA.to(u.deg).value:.0f}$^\\circ${PHI.to(u.deg).value:.0f}$^\\circ$"
+        comp = (
+            f"{THETA.to(u.deg).value:.0f}$^\\circ$"
+            + f"{PHI.to(u.deg).value:.0f}$^\\circ$"
+        )
     out_strains = []
     for m in range(5):
         Y22m = harmonics.spin_weighted_Ylm(-2, m - 2, 2, THETA, PHI)
@@ -1157,7 +1297,13 @@ def __calculate_strain_3D(
             lbp = lbp.replace("eq", comp)
             lmp = [lmp[0] / D.value, lmp[1] / D.value]
             out_strains[i] = out_strains[i].real * const
-            out_strains[i].set(name=nmp, label=lbp, log=lgp, limits=lmp, cmap=cmp)
+            out_strains[i].set(
+                name=nmp,
+                label=merge_strings(add_lb, lbp),
+                log=lgp,
+                limits=lmp,
+                cmap=cmp,
+            )
             out_strains[i] = create_series(time, out_strains[i])
 
     elif "x" in pol or "cross" in pol:
@@ -1176,7 +1322,13 @@ def __calculate_strain_3D(
             lbp = lbp.replace("eq", comp).replace("+,", "\times,")
             lmp = [lmp[0] / D.value, lmp[1] / D.value]
             out_strains[i] = -out_strains[i].imag * const
-            out_strains[i].set(name=nmp, label=lbp, log=lgp, limits=lmp, cmap=cmp)
+            out_strains[i].set(
+                name=nmp,
+                label=merge_strings(add_lb, lbp),
+                log=lgp,
+                limits=lmp,
+                cmap=cmp,
+            )
             out_strains[i] = create_series(time, out_strains[i])
     else:
         raise TypeError(f"poarization {pol} not recognized.")

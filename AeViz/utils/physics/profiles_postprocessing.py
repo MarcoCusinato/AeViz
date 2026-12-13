@@ -73,6 +73,9 @@ def declare_profiles_dictionary(dim: int, magdim: int) -> dict:
         profiles_dictionary["Solberg_Hoiland_axis_profile"] = []
         profiles_dictionary["Rossby_axis_profile"] = []
         profiles_dictionary["epicyclic_frequency_axis_profile"] = []
+        if magdim > 1:
+            profiles_dictionary["magnetic_field_poloidal_profile"] = []
+            profiles_dictionary["magnetic_field_toroidal_profile"] = []
 
     return profiles_dictionary
 
@@ -273,7 +276,7 @@ def __compute_2D_profiles(
         name="vortensity_magnitude",
         label=r"$|\xi|$",
         cmap="gray",
-        limits=[1e17, 1e13],
+        limits=[1e5, 1e13],
         log=True,
     )
     vortensity_x = vort_x / rho
@@ -375,13 +378,6 @@ def __compute_2D_profiles(
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name, comp="all")
         btot = simulation.magnetic_fields(file_name, comp="tot")
-        btot.set(
-            name="total_magnetic_field_profile",
-            label=r"$|\mathbf{B}|$",
-            limits=[1e8, 1e15],
-            log=True,
-            cmap="inferno",
-        )
         btot = simulation.grid.omega_average(btot)
         br = simulation.grid.omega_average(br)
         bt = simulation.grid.omega_average(bt)
@@ -412,6 +408,7 @@ def __compute_3D_profiles(
     vr = simulation.radial_velocity(file_name)
     vt = simulation.theta_velocity(file_name)
     vp = simulation.phi_velocity(file_name)
+    br, bt, bp = simulation.magnetic_fields(file_name)
     vconv = simulation.convective_velocity(file_name)
     rho = simulation.rho(file_name)
     kappa_og = simulation.epicyclic_frequency(file_name)
@@ -481,6 +478,32 @@ def __compute_3D_profiles(
         cmap=omega_og.cmap,
         log=omega_og.log,
     )
+
+    bx, by, bz = simulation.grid.spherical_to_cartesian(br, bt, bp)
+    bcart = np.array([bx.value, by.value, bz.value])
+    btor = np.where(mask_z, bp, np.nansum(bcart * ephi, axis=0) * br.unit)
+    btor.set(
+        name="B_tor",
+        label=r"$B_\mathrm{tor}$",
+        limits=bp.limits,
+        cmap="coolwarm",
+        log=bp.log,
+    )
+    bpol = np.where(
+        mask_z,
+        np.sqrt(br**2 + bt**2),
+        np.sqrt(
+            np.nansum((bcart - (btor.value[None, ...] * ephi)) ** 2, axis=0)
+        )
+        * br.unit,
+    )
+    bpol.set(
+        name="B_pol",
+        label=r"$B_\mathrm{pol}$",
+        limits=[1e10, 1e15],
+        cmap="inferno",
+        log=True,
+    )
     ross = vconv / (r * omg * H) * u.radian
     ross.set(
         name="Rossby", label=r"$Ro$", cmap="RdYlBu_r", log=False, limits=[0, 1]
@@ -520,4 +543,10 @@ def __compute_3D_profiles(
     )
     profiles_dictionary["residual_velocity_profile"].append(
         simulation.grid.omega_average(vres)[..., None]
+    )
+    profiles_dictionary["magnetic_field_poloidal_profile"].append(
+        simulation.grid.omega_average(bpol)[..., None]
+    )
+    profiles_dictionary["magnetic_field_toroidal_profile"].append(
+        simulation.grid.omega_average(btor)[..., None]
     )

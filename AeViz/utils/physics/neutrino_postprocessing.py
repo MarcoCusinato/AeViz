@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from AeViz.simulation import Simulation
 from AeViz.units import aerray, u
 from AeViz.units.constants import constants as c
 from AeViz.utils.physics.radii_utils import neutrino_sphere_radii
+
+if TYPE_CHECKING:
+    from AeViz.simulation import Simulation
 
 
 def declare_neutrino_dictionary(dim: int, angles: list[int] | None = None):
@@ -28,7 +31,7 @@ def declare_neutrino_dictionary(dim: int, angles: list[int] | None = None):
         {'nue': {...}, 'nua': {...}, 'nux': {...}}; every leaf is a list.
         'nux' is the sum of the four heavy-lepton species.
         acc* and j* are rates acting on the PNS (cm/s^2, g cm^2/s^2).
-        l2pl, l2cr are in cm^2/s^2 sr (Eq. above, B2).
+        lpl, lcr are in cm/s sr (Eq. above, B2).
     """
     nu_spec = {
         "r": [],
@@ -67,8 +70,8 @@ def declare_neutrino_dictionary(dim: int, angles: list[int] | None = None):
         nu_spec["hdot_eqcr"] = []
         nu_spec["hdot_polpl"] = []
         nu_spec["hdot_polcr"] = []
-        nu_spec["l2pl"] = []
-        nu_spec["l2cr"] = []
+        nu_spec["lpl"] = []
+        nu_spec["lcr"] = []
     neutrino_dictionary = {
         nu: deepcopy(nu_spec) for nu in ("nue", "nua", "nux")
     }
@@ -260,16 +263,16 @@ def neutrino_quantity_metadata(angles: list[int] | None = None) -> dict:
                 "cmap": "seismic",
                 "log": False,
             },
-            "l2pl": {
-                "name": f"neutrino_gw_l2_plus_{nu}",
-                "label": r"$\mathcal{L}^{2," + lb + r"}_{+}$",
+            "lpl": {
+                "name": f"neutrino_gw_l_plus_{nu}",
+                "label": r"$\mathcal{L}^{," + lb + r"}_{+}$",
                 "limits": [1e100, 1e106],
                 "cmap": "Oranges",
                 "log": True,
             },
-            "l2cr": {
-                "name": f"neutrino_gw_l2_cross_{nu}",
-                "label": r"$\mathcal{L}^{2," + lb + r"}_{\times}$",
+            "lcr": {
+                "name": f"neutrino_gw_l_cross_{nu}",
+                "label": r"$\mathcal{L}^{," + lb + r"}_{\times}$",
                 "limits": [1e100, 1e106],
                 "cmap": "Oranges",
                 "log": True,
@@ -333,7 +336,6 @@ def compute_neutrino_postprocessing(
     file_name: str,
     dOmega: aerray,
     Wh: tuple[tuple[aerray]] | None,
-    dOmega_obs: aerray | None,
     index500: int,
     index_theta: int | None,
     indices_theta_avg: tuple[int] | None,
@@ -359,7 +361,6 @@ def compute_neutrino_postprocessing(
             dOmega,
             index_phi,
             Wh,
-            dOmega_obs,
             PNS_mass,
         )
         return True
@@ -377,7 +378,6 @@ def __full_neutrino_output(
     dOmega: aerray,
     indexPhi: int | None,
     Wh: tuple[tuple[aerray]] | None,
-    dOmega_obs: aerray | None,
     PNS_mass: aerray | None,
 ) -> None:
     ene = simulation.cell.E_nu()
@@ -515,14 +515,14 @@ def __full_neutrino_output(
                 neutrino_dictionary[nu]["hdot_eqpl"].append(gws)
             elif simulation.dim == 3:
                 gweq, gwpol, gwene = __compute_neutrino_contribution_gws_3D(
-                    lnu, Wh, dOmega_obs
+                    lnu, Wh
                 )
                 neutrino_dictionary[nu]["hdot_eqpl"].append(gweq[0])
                 neutrino_dictionary[nu]["hdot_eqcr"].append(gweq[1])
                 neutrino_dictionary[nu]["hdot_polpl"].append(gwpol[0])
                 neutrino_dictionary[nu]["hdot_polcr"].append(gwpol[1])
-                neutrino_dictionary[nu]["l2pl"].append(gwene[0])
-                neutrino_dictionary[nu]["l2cr"].append(gwene[1])
+                neutrino_dictionary[nu]["lpl"].append(gwene[0])
+                neutrino_dictionary[nu]["lcr"].append(gwene[1])
 
 
 def __reduced_neutrino_output(
@@ -558,7 +558,7 @@ def __compute_neutrino_contribution_gws_2D(neuflux: aerray, wh: aerray):
 
 
 def __compute_neutrino_contribution_gws_3D(
-    neuflux: aerray, wh: tuple[tuple[aerray]], dOmega_obs: aerray
+    neuflux: aerray, wh: tuple[tuple[aerray]]
 ):
     weq, wpol, wtd = wh
 
@@ -571,10 +571,13 @@ def __compute_neutrino_contribution_gws_3D(
     gwcrpol = (2 * c.G / (c.c**4) * np.nansum(wpol[1] * neuflux)).to(
         u.cm / u.s
     )
-
-    l2pl = np.nansum(dOmega_obs * (wtd[0] * neuflux[None, None, ...]) ** 2)
-    l2cr = np.nansum(dOmega_obs * (wtd[1] * neuflux[None, None, ...]) ** 2)
-    return ((gwpleq, gwcreq), (gwplpol, gwcrpol), (l2pl, l2cr))
+    lpl = np.nansum(wtd[0] * neuflux[None, None, ...], axis=(2, 3))
+    lcr = np.nansum(wtd[1] * neuflux[None, None, ...], axis=(2, 3))
+    return (
+        (gwpleq, gwcreq),
+        (gwplpol, gwcrpol),
+        (lpl[..., None], lcr[..., None]),
+    )
 
 
 def __compute_kick_ang_mom(
