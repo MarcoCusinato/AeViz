@@ -44,7 +44,8 @@ def main(args=None):
         "--postprocessing",
         default=["all"],
         nargs="+",
-        help="Selects which postprocessing to run: available 'all', 'supernova', 'neutrinos', 'tidal', 'GWs' ",
+        help="Selects which postprocessing to run: available 'all',"
+        " 'supernova', 'neutrinos', 'tidal', 'GWs' ",
     )
     parser.add_argument(
         "--spherical-harmonics",
@@ -62,7 +63,8 @@ def main(args=None):
         "--restart-from",
         default=None,
         type=str,
-        help="The name of the timestep from which to restart the postprocessing.",
+        help="The name of the timestep from which to restart the "
+        "postprocessing.",
     )
     args = parser.parse_args()
     sim = Simulation(args.sim_name, args.sim_path)

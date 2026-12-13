@@ -21,7 +21,8 @@ class ShockData:
                 self.__path = path
         if self.__full_path is None:
             raise ValueError(
-                "Shock region postprocessing does not exist, please run the 'Supernova postprocessing'."
+                "Shock region postprocessing does not exist, please run "
+                "the 'Supernova postprocessing'."
             )
         self.tob = tob
         self.__dim = dim
