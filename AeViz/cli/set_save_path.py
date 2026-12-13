@@ -9,8 +9,9 @@ def main(args=None):
         "--storage-path",
         default="local",
         nargs="+",
-        help="Changes the default storage path. Allowed path are 'simulation' and 'local'. "
-        "'simulation' stores the postprocessing in the simulation folder, 'local' stores it in the home directory. "
+        help="Changes the default storage path. Allowed path are "
+        "'simulation' and 'local'. 'simulation' stores the postprocessing"
+        " in the simulation folder, 'local' stores it in the home directory. "
         "Can be supplied both.",
     )
     args = parser.parse_args()

@@ -1,6 +1,9 @@
 import argparse
 
-from AeViz.utils.files.path_utils import get_postprocessing_checkpoints, set_checkpoints
+from AeViz.utils.files.path_utils import (
+    get_postprocessing_checkpoints,
+    set_checkpoints,
+)
 
 
 def main(args=None):
@@ -10,21 +13,24 @@ def main(args=None):
         type=int,
         dest="d1",
         default=None,
-        help="Sets the number of files to postporcess before a checkpoint for 1D simulations.",
+        help="Sets the number of files to postporcess before a checkpoint"
+        " for 1D simulations.",
     )
     parser.add_argument(
         "--2D",
         type=int,
         dest="d2",
         default=None,
-        help="Sets the number of files to postporcess before a checkpoint for 2D simulations.",
+        help="Sets the number of files to postporcess before a checkpoint"
+        " for 2D simulations.",
     )
     parser.add_argument(
         "--3D",
         dest="d3",
         type=int,
         default=None,
-        help="Sets the number of files to postporcess before a checkpoint for 3D simulations.",
+        help="Sets the number of files to postporcess before a checkpoint"
+        " for 3D simulations.",
     )
     args = parser.parse_args()
     checkpoints = get_postprocessing_checkpoints()
