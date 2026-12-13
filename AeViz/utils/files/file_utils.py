@@ -56,7 +56,9 @@ def load_file(path_folder, file_name):
         data = np.loadtxt(path)
     except:
         try:
-            col_number = int(np.loadtxt(path.replace(".dat", ".txt"), skiprows=1) + 2)
+            col_number = int(
+                np.loadtxt(path.replace(".dat", ".txt"), skiprows=1) + 2
+            )
 
             data = np.loadtxt(path, usecols=tuple(range(col_number)))
         except:
@@ -70,7 +72,11 @@ def load_file(path_folder, file_name):
                     )
                 )
                 data_str = pd.read_table(
-                    path, dtype=str, sep=r"\s+", names=head, usecols=range(col_number)
+                    path,
+                    dtype=str,
+                    sep=r"\s+",
+                    names=head,
+                    usecols=range(col_number),
                 )
                 data_str = data_str.fillna("0")
                 data_str = data_str.to_numpy()
@@ -189,7 +195,8 @@ def save_hdf(save_paths, file_name, dataset_keywords, dataset_values):
                                     save_with_attr(vv, kk, subgroup)
                                 else:
                                     subgroup.create_dataset(
-                                        kk if isinstance(kk, str) else str(kk), data=vv
+                                        kk if isinstance(kk, str) else str(kk),
+                                        data=vv,
                                     )
                         else:
                             if isinstance(v, aerray):
@@ -252,7 +259,9 @@ def save_merge_dictionary_hdf(
                         try:
                             out_dictionary[key][kk] = np.concatenate(vv)
                         except Exception as e:
-                            print(f"The key in question is {key}/{kk}, with {vv}")
+                            print(
+                                f"The key in question is {key}/{kk}, with {vv}"
+                            )
                             raise KeyError(e)
         else:
             try:
@@ -275,10 +284,14 @@ def save_merge_dictionary_hdf(
         if isinstance(save_path, list):
             for ss in save_path:
                 if os.path.exists(os.path.join(ss, file_name)):
-                    old_t, old_dict, _ = load_hdf_to_dictionary(ss, file_name, keys)
+                    old_t, old_dict, _ = load_hdf_to_dictionary(
+                        ss, file_name, keys
+                    )
                     break
         else:
-            old_t, old_dict, _ = load_hdf_to_dictionary(save_path, file_name, keys)
+            old_t, old_dict, _ = load_hdf_to_dictionary(
+                save_path, file_name, keys
+            )
     if old_t is None and not concatenate:
         save_hdf(save_path, file_name, ["processed_hdf"], [processed_hdf])
         return
@@ -303,7 +316,8 @@ def save_merge_dictionary_hdf(
                 for kk in out_dictionary[key]:
                     try:
                         out_dictionary[key][kk] = np.concatenate(
-                            (old_dict[key][kk], out_dictionary[key][kk]), axis=-1
+                            (old_dict[key][kk], out_dictionary[key][kk]),
+                            axis=-1,
                         )
                     except Exception as e:
                         print(
@@ -355,7 +369,7 @@ def load_hdf_to_dictionary(
     """
     if isinstance(path, list):
         for pp in path:
-            if os.path.exists(os.path.join(path, file_name)):
+            if os.path.exists(os.path.join(pp, file_name)):
                 sp = pp
                 break
     else:
@@ -508,7 +522,9 @@ def load_asd(path, detector):
         with open(file_path, "wb") as f:
             f.write(resp.content)
     psd = np.loadtxt(file_path)
-    frequency = aerray(psd[:, 0], u.Hz, "frequency", r"$f$", None, [10, 4e3], True)
+    frequency = aerray(
+        psd[:, 0], u.Hz, "frequency", r"$f$", None, [10, 4e3], True
+    )
     i10 = np.argmax(frequency >= 10)
     i4000 = np.argmax(frequency >= 4000)
     if detector == "ET":
