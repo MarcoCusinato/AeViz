@@ -487,7 +487,7 @@ def shock_quantity_metadata() -> dict:
             },
             "alpha_ej": {
                 "name": "momentum_asymmetry",
-                "label": r"$\alpha_{\rm mom}$",
+                "label": r"$\alpha_{\rm ej}$",
                 "limits": [-1, 1],
                 "cmap": "PuBuGn",
                 "log": False,

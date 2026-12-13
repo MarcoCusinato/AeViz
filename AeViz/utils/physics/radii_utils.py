@@ -71,7 +71,7 @@ def neutrino_sphere_radii(simulation, file_name):
     momenta = simulation.neutrino_momenta(file_name)
     kappa = simulation.neutrino_momenta_opacities(file_name)
 
-    if simulation.dim == 1 or "notrino" in simulation._Simulation__data_h5:
+    if simulation.dim == 1 or "notrino" in simulation.data_h5:
         k = [
             np.nansum(mom * ka, axis=simulation.dim)
             / np.nansum(mom, axis=simulation.dim)
