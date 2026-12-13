@@ -616,7 +616,7 @@ def __compute_1D_global_local_quantities(
     vr = simulation.radial_velocity(file_name)
     grav_en = simulation.gravitational_energy(file_name) * dV
     int_en = simulation.internal_energy(file_name) * dV
-    nu_heat = simulation.nu_heat(file_name) * dV
+    nu_heat = simulation.neutrino_heating(file_name) * dV
     dr = simulation.cell.dr(simulation.ghost)
 
     mass = rho * dV

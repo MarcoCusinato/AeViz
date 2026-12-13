@@ -795,7 +795,7 @@ def __compute_1D_global_local_quantities(
     int_en = simulation.internal_energy(file_name) * dV
     vr = simulation.radial_velocity(file_name)
     mhd_ene = simulation.MHD_energy(file_name)
-    nu_heat = simulation.nu_heat(file_name)
+    nu_heat = simulation.neutrino_heating(file_name)
     ye = simulation.Ye(file_name)
 
     ## add the global variables

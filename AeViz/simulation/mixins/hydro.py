@@ -34,7 +34,7 @@ class HydroMethods(SimulationCore):
     def rho(self, file_name, **kwargs):
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["hydro/data"][
+                self.data_h5["hydro/data"][
                     ..., self.hydroTHD_index["hydro"]["I_RH"]
                 ]
             ),
@@ -83,7 +83,7 @@ class HydroMethods(SimulationCore):
     def MHD_energy(self, file_name, **kwargs):
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["hydro/data"][
+                self.data_h5["hydro/data"][
                     ..., self.hydroTHD_index["hydro"]["I_EN"]
                 ]
             ),
@@ -162,9 +162,7 @@ class HydroMethods(SimulationCore):
             ivx = "I_VX"
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["thd/data"][
-                    ..., self.hydroTHD_index["thd"][ivx]
-                ]
+                self.data_h5["thd/data"][..., self.hydroTHD_index["thd"][ivx]]
             ),
             self.dim,
         )
@@ -191,9 +189,7 @@ class HydroMethods(SimulationCore):
             ivy = "I_VY"
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["thd/data"][
-                    ..., self.hydroTHD_index["thd"][ivy]
-                ]
+                self.data_h5["thd/data"][..., self.hydroTHD_index["thd"][ivy]]
             ),
             self.dim,
         )
@@ -244,9 +240,7 @@ class HydroMethods(SimulationCore):
             ivz = "I_VZ"
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["thd/data"][
-                    ..., self.hydroTHD_index["thd"][ivz]
-                ]
+                self.data_h5["thd/data"][..., self.hydroTHD_index["thd"][ivz]]
             ),
             self.dim,
         )
@@ -269,7 +263,7 @@ class HydroMethods(SimulationCore):
     def soundspeed(self, file_name, **kwargs):
         data = self.ghost.remove_ghost_cells(
             np.squeeze(
-                self.__data_h5["thd/data"][
+                self.data_h5["thd/data"][
                     ..., self.hydroTHD_index["thd"]["I_CSND"]
                 ]
             ),

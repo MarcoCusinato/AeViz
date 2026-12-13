@@ -16,21 +16,6 @@ def PNS_radius(simulation, file_name):
     ]
 
 
-def isodensity_radii(simulation, file_name):
-    """
-    Calculates the isodensity radii for each timestep.
-    These are equally spaced by one order of magnitude between
-    1e14 to 1e8, excluding 1e11 which is the PNS.
-    """
-    radius = simulation.cell.radius(simulation.ghost)
-    return {
-        "%.0e" % id: radius[
-            np.argmax(simulation.rho(file_name) < (id * u.g / u.cm**3), axis=-1)
-        ]
-        for id in [1e14, 1e13, 1e12, 1e10, 1e9, 1e8]
-    }
-
-
 def innercore_radius(simulation, file_name):
     """
     Calculates the radius of the inner core for each timestep.
@@ -58,7 +43,7 @@ def gain_radius(simulation, file_name, PNS_radius):
                      neutrino energy depostion is larger than 0.
     """
     radius = simulation.cell.radius(simulation.ghost)
-    neu_ene_dep = simulation.nu_heat(file_name)
+    neu_ene_dep = simulation.neutrino_heating(file_name)
     while radius.ndim < neu_ene_dep.ndim:
         radius = radius[None, ...]
     neu_ene_dep = np.where(radius >= PNS_radius[..., None], neu_ene_dep, 0)
@@ -105,7 +90,9 @@ def neutrino_sphere_radii(simulation, file_name):
         dr = dr[None, ...]
     k = [np.nancumsum(np.flip(ka * dr, axis=-1), axis=-1) for ka in k]
     return [
-        np.flip(simulation.cell.radius(simulation.ghost))[np.argmax(ka >= tau, axis=-1)]
+        np.flip(simulation.cell.radius(simulation.ghost))[
+            np.argmax(ka >= tau, axis=-1)
+        ]
         for ka in k
     ]
 
@@ -133,7 +120,11 @@ def shock_radius(simulation, file_name, pns_radius, innercore_radius):
         if simulation.dim == 1:
             return 0.0 * simulation.cell.radius(simulation.ghost).unit
         return (
-            np.zeros(simulation.cell.dVolume_integration(simulation.ghost).shape[:-1])
+            np.zeros(
+                simulation.cell.dVolume_integration(simulation.ghost).shape[
+                    :-1
+                ]
+            )
             * simulation.cell.radius(simulation.ghost).unit
         )
     fallback_radius = np.where(
@@ -151,7 +142,9 @@ def shock_radius(simulation, file_name, pns_radius, innercore_radius):
             simulation.cell.theta(simulation.ghost),
             simulation.cell.phi(simulation.ghost),
         )
-        shock_r = interpol_2D(shock_radius_3D(simulation, file_name, rmax), Theta, Phi)
+        shock_r = interpol_2D(
+            shock_radius_3D(simulation, file_name, rmax), Theta, Phi
+        )
     else:
         raise ValueError("Invalid dimension")
     return np.where(shock_r > fallback_radius, shock_r, fallback_radius)
@@ -275,7 +268,9 @@ def interpol_1D(shock_radius, theta):
     mask = np.isnan(shock_radius)
     if mask.sum() == 0:
         return shock_radius
-    shock_radius[mask] = np.interp(theta[mask], theta[~mask], shock_radius[~mask])
+    shock_radius[mask] = np.interp(
+        theta[mask], theta[~mask], shock_radius[~mask]
+    )
     return shock_radius
 
 
@@ -287,7 +282,9 @@ def interpol_2D(shock_radius, Theta, Phi):
         return shock_radius * unit
     if np.all(mask):
         return np.zeros_like(shock_radius) * unit
-    if (shock_radius.size - mask.sum()) < 4 or (mask.sum() > shock_radius.size * 0.9):
+    if (shock_radius.size - mask.sum()) < 4 or (
+        mask.sum() > shock_radius.size * 0.9
+    ):
         shock_radius[mask] = 0
         return shock_radius * unit
     median = np.nanmedian(shock_radius)

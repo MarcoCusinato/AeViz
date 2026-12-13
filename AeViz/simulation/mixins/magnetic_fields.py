@@ -142,14 +142,15 @@ class MagneticFieldsMethods(SimulationCore):
             b = np.sqrt(
                 data[..., 0] ** 2 + data[..., 1] ** 2 + data[..., 2] ** 2
             )
-            b.set(
+            return aerray(
+                b,
+                u.G,
                 label=r"$|\mathbf{B}|$",
                 name="B_tot",
                 limits=[1e0, 1e15],
                 log=True,
                 cmap="inferno",
             )
-            return b
         raise ValueError(f"{comp} is not available.")
 
     @get_grid
