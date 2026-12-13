@@ -16,7 +16,6 @@ class PNSData:
         if isinstance(path, list):
             for pp in path:
                 if os.path.exists(os.path.join(pp, self.__fname)):
-                    print("here")
                     self.__full_path = os.path.join(pp, self.__fname)
                     self.__path = pp
                     break

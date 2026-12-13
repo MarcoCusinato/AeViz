@@ -108,7 +108,11 @@ def __compute_2D_spherical_harmonics(
         contains the decomposition in spherical harmonics of the
         timestep
     """
-    dec_arr = np.zeros((lmax + 1, quantity.shape[-1]))
+    dec_arr = (
+        np.zeros((lmax + 1, quantity.shape[-1]))
+        if dOmega.shape != quantity.shape
+        else np.zeros(lmax + 1)
+    )
     for l in range(lmax + 1):
         m = 0
         Ylm = SpH.Ylm_norm(
@@ -117,7 +121,10 @@ def __compute_2D_spherical_harmonics(
         if Ylm.ndim < quantity.ndim:
             Ylm = Ylm[..., None]
         harm = np.sum(quantity * Ylm * dOmega, axis=(0))
-        dec_arr[l, :] = harm
+        if dOmega.shape != quantity.shape:
+            dec_arr[l, :] = harm
+        else:
+            dec_arr[l] = harm
     sph_harmonics_dictionary["decomposition"].append(
         dec_arr[..., None] * quantity.unit
     )
@@ -157,8 +164,16 @@ def __compute_3D_spherical_harmonics(
         contains the decomposition in spherical harmonics of the
         timestep
     """
-    dec_arr = np.zeros((int(sp.factorial(5)) + 1, quantity.shape[-1]))
-    power_arr = np.zeros((lmax + 1, quantity.shape[-1]))
+    dec_arr = (
+        np.zeros((int(sp.factorial(5)) + 1, quantity.shape[-1]))
+        if dOmega.shape != quantity.shape
+        else np.zeros(int(sp.factorial(5)) + 1)
+    )
+    power_arr = (
+        np.zeros((lmax + 1, quantity.shape[-1]))
+        if dOmega.shape != quantity.shape
+        else np.zeros(lmax + 1)
+    )
     harm_index = 0
     for l in range(lmax + 1):
         for m in range(-l, l + 1):
@@ -169,8 +184,14 @@ def __compute_3D_spherical_harmonics(
                 Ylm = Ylm[..., None]
             harm = np.sum(quantity * Ylm * dOmega, axis=(0, 1))
             if harm_index < dec_arr.shape[0]:
-                dec_arr[harm_index, :] = harm
-            power_arr[l, :] += harm**2
+                if dOmega.shape != quantity.shape:
+                    dec_arr[harm_index, :] = harm
+                else:
+                    dec_arr[harm_index] = harm
+            if dOmega.shape != quantity.shape:
+                power_arr[l, :] += harm**2
+            else:
+                power_arr[l, :] += harm**2
             harm_index += 1
     sph_harmonics_dictionary["power_harm"].append(
         np.sqrt(power_arr)[..., None] * quantity.unit

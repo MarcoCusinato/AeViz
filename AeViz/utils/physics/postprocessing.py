@@ -853,10 +853,16 @@ def spherical_harmonics_postprocessing(
         tqdm.write(
             f"Starting spherical harmonics decomposition of {quantity_name}."
         )
-    assert hasattr(simulation, quantity_name), (
-        f"The selected quantity ({quantity_name}) is not "
-        "present in the simulation."
-    )
+    if ispostprocessed:
+        assert hasattr(getattr(simulation, subclass), quantity_name), (
+            f"The selected quantity ({subclass}.{quantity_name}) is not "
+            "present in the simulation."
+        )
+    else:
+        assert hasattr(simulation, quantity_name), (
+            f"The selected quantity ({quantity_name}) is not "
+            "present in the simulation."
+        )
     deco_quantity = None
     spher_meta = None
     if ispostprocessed:
@@ -900,7 +906,7 @@ def spherical_harmonics_postprocessing(
         pbar.set_postfix(file=file_name)
         if ispostprocessed:
             time = tm_deco[i + start_index]
-            dd_qt = deco_quantity[i + start_index]
+            dd_qt = deco_quantity[:, i + start_index]
         else:
             time = simulation.time(file_name)
             if comp is not None:

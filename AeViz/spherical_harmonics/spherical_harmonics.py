@@ -38,7 +38,7 @@ class AssociatedLegendrePolynomials:
         assert am <= l, "m must be smaller or equal than l"
         x = np.clip(np.asarray(x), -1, 1)
         if l == 0:
-            return 1
+            return np.ones(x.shape)
         if m < 0:
             return self.change_m_sign(-m, l, self.P(-m, l, x))
         else:

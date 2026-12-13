@@ -48,9 +48,9 @@ def main(args=None):
     )
     parser.add_argument(
         "--spherical-harmonics",
-        action="store_true",
-        default=False,
-        help="Enables the computation of the spherical harmonics",
+        nargs="+",
+        default=[],
+        help="Computes the spherical harmonics of the selected quantities",
     )
     parser.add_argument(
         "--show-warnings",
@@ -143,7 +143,7 @@ def main(args=None):
         f"Postprocessing of {sim.simulation_name}",
         colour="#aaff00",
     )
-    sph_harms = ["rho"]
+    sph_harms = args.spherical_harmonics
     if args.show_warnings:
         for pp in pbar:
             pp(sim, True)
@@ -155,8 +155,13 @@ def main(args=None):
         for sp in pbar_harmonics:
             spherical_harmonics_postprocessing(sim, sp, True)
     else:
-        with np.errstate(divide="ignore", invalid="ignore"), warnings.catch_warnings():
-            warnings.filterwarnings("ignore", message="All-NaN slice encountered")
+        with (
+            np.errstate(divide="ignore", invalid="ignore"),
+            warnings.catch_warnings(),
+        ):
+            warnings.filterwarnings(
+                "ignore", message="All-NaN slice encountered"
+            )
             warnings.filterwarnings("ignore", message="Mean of empty slice")
             for pp in pbar:
                 pp(sim, True)
