@@ -32,7 +32,7 @@ class GainData:
     def magnetic_energy(
         self,
         comp: Literal["r", "theta", "phi"] = "r",
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -65,7 +65,7 @@ class GainData:
     def kinetick_energy(
         self,
         comp: Literal["r", "theta", "phi", "tot"] = "r",
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -104,7 +104,7 @@ class GainData:
     @sum_tob
     def internal_energy(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -120,7 +120,7 @@ class GainData:
     @sum_tob
     def gravitational_energy(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -137,7 +137,7 @@ class GainData:
     def angular_momentum(
         self,
         comp: Literal["x", "y", "z", "tot"] = "tot",
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -153,7 +153,7 @@ class GainData:
     @sum_tob
     def mass(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -169,7 +169,7 @@ class GainData:
     @sum_tob
     def neutrino_heating(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -202,7 +202,7 @@ class GainData:
     @sum_tob
     def advection_time(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -218,7 +218,7 @@ class GainData:
     @sum_tob
     def surface_mass(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -234,7 +234,7 @@ class GainData:
     @sum_tob
     def surface_neutrino_heating(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -251,7 +251,7 @@ class GainData:
     def surface_magnetic_energy(
         self,
         comp: Literal["r", "theta", "phi"] = "r",
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -284,7 +284,7 @@ class GainData:
     def surface_kinetick_energy(
         self,
         comp: Literal["r", "theta", "phi"] = "r",
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -316,7 +316,7 @@ class GainData:
     @sum_tob
     def surface_internal_energy(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -332,7 +332,7 @@ class GainData:
     @sum_tob
     def surface_gravitational_energy(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
@@ -348,7 +348,7 @@ class GainData:
     @sum_tob
     def surface_advection_time(
         self,
-        matter: Literal["all", "unbound"] = "all",
+        matter: Literal["all", "unbound"] = "unbound",
         tob_corrected=True,
         **kwargs,
     ):
