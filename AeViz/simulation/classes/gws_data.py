@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import os
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from AeViz.simulation.simulation_old import Simulation
 from AeViz.units import aerray, aeseries, u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
 from AeViz.utils.files.file_utils import (
@@ -18,6 +17,9 @@ from AeViz.utils.physics.GW_utils import (
     calculate_h,
     gws_modes_coeff,
 )
+
+if TYPE_CHECKING:
+    from AeViz.simulation import Simulation
 
 
 class GWsData:
