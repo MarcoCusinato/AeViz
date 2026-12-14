@@ -183,7 +183,8 @@ def save_hdf(save_paths, file_name, dataset_keywords, dataset_values):
         save_path = os.path.join(ss, file_name)
         if not os.path.exists(ss):
             continue
-        with h5py.File(save_path, "w") as file_out:
+        tmp_path = save_path + ".tmp"
+        with h5py.File(tmp_path, "w") as file_out:
             for key, value in zip(dataset_keywords, dataset_values):
                 if type(value) == dict:
                     group = file_out.create_group(key)
@@ -209,6 +210,7 @@ def save_hdf(save_paths, file_name, dataset_keywords, dataset_values):
                     save_with_attr(value, key, file_out)
                 else:
                     file_out.create_dataset(key, data=value)
+        os.replace(tmp_path, save_path)
 
 
 def save_merge_dictionary_hdf(
@@ -311,6 +313,7 @@ def save_merge_dictionary_hdf(
                 out_dictionary[key].set(**kwargs[key])
     elif concatenate:
         time = np.concatenate((old_t, time))
+        time.set(limits=[-0.005, time.value[-1]])
         if keys is not None:
             for key in keys:
                 for kk in out_dictionary[key]:
