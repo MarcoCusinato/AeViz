@@ -32,8 +32,9 @@ def local_storage_folder(platf):
 
     if not os.path.exists(storage_path):
         print(
-            "First time you run this script, we need to create a folder to store the data.\n"
-            + "Please exit from python to have the folder added to the path."
+            "First time you run this script,"
+            " we need to create a folder to store the data.\n"
+            "Please exit from python to have the folder added to the path."
         )
         os.mkdir(storage_path)
     for dim in ["1D", "2D", "3D"]:
@@ -364,12 +365,8 @@ def find_simulation(folder, platform, sim_path=None, dim=None):
         mask[2] = True
     sim_number = sum(mask)
     if sim_number == 0:
-        msg = (
-            "Requested simulation ("
-            + folder
-            + ") is not in the search paths. "
-            + "Please supply also a simulation path or update your search paths."
-        )
+        msg = f"Requested simulation ({folder}) is not in the search paths. "
+        "Please supply also a simulation path or update your search paths."
         raise TypeError(msg)
     simDict = list(simDict.values())
     if sim_number == 1:
