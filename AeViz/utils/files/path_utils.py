@@ -24,7 +24,9 @@ def local_storage_folder(platf):
     if applicable, and the dictionary of the simulations paths.
     """
     if platf == "Windows":
-        storage_path = os.path.expanduser("~/Desktop/Aenus_simulation_postprocessing")
+        storage_path = os.path.expanduser(
+            "~/Desktop/Aenus_simulation_postprocessing"
+        )
     else:
         storage_path = os.path.expanduser("~/Aenus_simulation_postprocessing")
 
@@ -61,7 +63,10 @@ def set_storage_path(where):
         if ww not in ["local", "simulation"]:
             raise ValueError(f"{ww} not available as save path")
     with open(
-        os.path.join(local_storage_folder(pltf()), ".utils", "where_to_store.py"), "w"
+        os.path.join(
+            local_storage_folder(pltf()), ".utils", "where_to_store.py"
+        ),
+        "w",
     ) as f:
         f.write(f"storage_fold={where}")
 
@@ -104,7 +109,9 @@ def set_checkpoints(OneD, TwoD, ThreeD):
 
 
 def get_postprocessing_checkpoints():
-    path = os.path.join(local_storage_folder(pltf()), ".utils", "checkpoints.py")
+    path = os.path.join(
+        local_storage_folder(pltf()), ".utils", "checkpoints.py"
+    )
     if not os.path.exists(path):
         set_checkpoints(OneD=False, TwoD=200, ThreeD=10)
     sys.path.append(path)
@@ -142,7 +149,9 @@ def standardize_simulation_path(path):
             from windows import windows_paths
         except:
             windows_mount()
-            sys.path.append(os.path.join(local_storage_folder(pltf()), ".utils"))
+            sys.path.append(
+                os.path.join(local_storage_folder(pltf()), ".utils")
+            )
             from windows import windows_paths
         path = path.replace("\\", "/")
         if path.startswith(windows_paths["mount_path"]):
@@ -306,14 +315,20 @@ def save_paths_dictionary(simulations_dictionary):
 
 def return_real_path(folder, path, platform):
     if platform not in ["Linux", "Windows"]:
-        raise TypeError("OS not supported. Supported platforms: Linux, Windows")
+        raise TypeError(
+            "OS not supported. Supported platforms: Linux, Windows"
+        )
     if platform == "Windows":
         try:
-            sys.path.append(os.path.join(local_storage_folder(pltf()), ".utils"))
+            sys.path.append(
+                os.path.join(local_storage_folder(pltf()), ".utils")
+            )
             from windows import windows_paths
         except:
             windows_mount()
-            sys.path.append(os.path.join(local_storage_folder(pltf()), ".utils"))
+            sys.path.append(
+                os.path.join(local_storage_folder(pltf()), ".utils")
+            )
             from windows import windows_paths
         return os.path.join(windows_paths["mount_path"], path, folder)
     else:
@@ -426,3 +441,19 @@ def clear_simulation_folder(folder_list):
     for folder in folder_list:
         simulation_path = find_simulation(folder, pltf())
         clear_folder(simulation_path)
+
+
+def check_existence(simulation, file_name):
+    """
+    Check if the radius calculation has already been performed or at
+    least partially performed.
+    """
+    stor_path = simulation.storage_path
+    if isinstance(stor_path, list):
+        for ss in stor_path:
+            ex = bool(os.path.exists(os.path.join(ss, file_name)))
+            if ex:
+                return True
+        return False
+
+    return bool(os.path.exists(os.path.join(stor_path, file_name)))

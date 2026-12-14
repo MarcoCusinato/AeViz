@@ -6,6 +6,7 @@ import numpy as np
 from tqdm import tqdm
 
 from AeViz.simulation.simulation import Simulation
+from AeViz.utils.files.restart_utils import restart_from
 from AeViz.utils.physics.postprocessing import (
     spherical_harmonics_postprocessing,
     supernova_gws_postprocessing,
@@ -13,7 +14,6 @@ from AeViz.utils.physics.postprocessing import (
     supernova_postprocessing,
     tidal_deformability_postprocesing,
 )
-from AeViz.utils.utils import restart_from
 
 
 def main(args=None):

@@ -10,7 +10,8 @@ import pandas as pd
 import requests
 
 from AeViz.units import aerray, aeseries, u
-from AeViz.utils.utils import check_existence, units_from_string
+from AeViz.utils.files.path_utils import check_existence
+from AeViz.utils.files.string_utils import units_from_string
 
 if TYPE_CHECKING:
     from AeViz.simulation.simulation import Simulation

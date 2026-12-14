@@ -14,9 +14,9 @@ from AeViz.utils.files.file_utils import (
     load_dataset,
     load_hdf_to_dictionary,
 )
+from AeViz.utils.files.path_utils import check_existence
 from AeViz.utils.files.string_utils import merge_strings
 from AeViz.utils.math_utils import IDL_derivative
-from AeViz.utils.utils import check_existence
 
 if TYPE_CHECKING:
     from AeViz.simulation import Simulation

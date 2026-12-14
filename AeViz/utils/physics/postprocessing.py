@@ -12,7 +12,10 @@ from AeViz.utils.files.file_utils import (
     load_dataset,
     save_merge_dictionary_hdf,
 )
-from AeViz.utils.files.path_utils import get_postprocessing_checkpoints
+from AeViz.utils.files.path_utils import (
+    check_existence,
+    get_postprocessing_checkpoints,
+)
 from AeViz.utils.physics.deformability_postprocessing import (
     compute_tidal_love,
     declare_tidal_dictionary,
@@ -65,7 +68,6 @@ from AeViz.utils.physics.spherical_harmonics_postprocessing import (
     create_metadata_spherical_harmonics,
     declare_spherical_harmonics_dicionary,
 )
-from AeViz.utils.utils import check_existence
 
 checkpoints = get_postprocessing_checkpoints()
 
@@ -185,7 +187,7 @@ def supernova_postprocessing(
                 )
             else:
                 jx, jy, jz = (
-                    (vz * X - vy * Z),
+                    (vz * Y - vy * Z),
                     (vx * Z - vz * X),
                     (vy * X - vx * Y),
                 )
@@ -790,43 +792,37 @@ def spherical_harmonics_postprocessing(
     quantity_name: str,
     save_checkpoints: bool = True,
 ) -> None:
-    comp = None
-    rad = None
+    kwargs = {}
     ispostprocessed = False
     if simulation.dim == 1:
         return
     out_name = f"{quantity_name}_spherical_harmonics_decomposition.h5"
+    subclass = None
     if "." in quantity_name:
         ispostprocessed = True
         obnm = quantity_name.split(".")
         if len(obnm) > 2:
             raise ValueError("Too many subclasses.")
         subclass = obnm[0]
-        if "-" in obnm[1]:
-            splits = obnm[1].split("-")
-            if len(splits) > 3:
-                raise ValueError(
-                    f"Too many values, expected at most 3, got {len(splits)}."
-                )
+        quantity_name = obnm[1]
+    if "-" in quantity_name:
+        splits = quantity_name[1].split("-")
+        if len(splits) > 1:
             quantity_name = splits[0]
-            splits = splits[1:]
-            if len(splits) == 1:
-                splits = splits[0]
-                if splits in ["avg", "min", "max", "full"]:
-                    rad = "full"
-                else:
-                    comp = splits
-            elif len(splits) == 2:
-                if splits[0] in ["avg", "min", "max", "full"]:
-                    rad = "full"
-                    comp = splits[1]
-                elif splits[1] in ["avg", "min", "max", "full"]:
-                    rad = "full"
-                    comp = splits[0]
-                else:
-                    raise TypeError("Quantity not recognised.")
-        if comp is not None:
-            out_name = f"{subclass}.{quantity_name}_{comp}_spherical_harmonics_decomposition.h5"
+            for spl in splits[1:]:
+                if not "=" in spl:
+                    raise ValueError(f"Kwarg {spl} not recognised")
+                nn, vv = spl.split("=")
+                kwargs[nn] = vv
+
+    out_name = (
+        f"{subclass}.{quantity_name}"
+        if subclass is not None
+        else f"{quantity_name}"
+    )
+    for kk in sorted(kwargs.keys()):
+        out_name = f"{out_name}_{kk}={kwargs[kk]}"
+    out_name = f"{out_name}_spherical_harmonics_decomposition.h5"
     if (checkpoints[simulation.dim] == False) or (not save_checkpoints):
         checkpoint = len(simulation.hdf_file_list)
     else:
@@ -866,15 +862,9 @@ def spherical_harmonics_postprocessing(
     deco_quantity = None
     spher_meta = None
     if ispostprocessed:
-        deco_quantity = getattr(getattr(simulation, subclass), quantity_name)
-        if comp is not None and rad is not None:
-            deco_quantity = deco_quantity(comp=comp, rad=rad)
-        elif rad is not None and comp is None:
-            deco_quantity = deco_quantity(rad=rad)
-        elif comp is not None:
-            deco_quantity = deco_quantity(comp=comp, rad="full")
-        else:
-            deco_quantity = deco_quantity()
+        deco_quantity = getattr(getattr(simulation, subclass), quantity_name)(
+            **kwargs
+        )
         tm_deco = deco_quantity.time
         deco_quantity = deco_quantity.data
         spher_meta = create_metadata_spherical_harmonics(deco_quantity)
@@ -909,12 +899,7 @@ def spherical_harmonics_postprocessing(
             dd_qt = deco_quantity[:, i + start_index]
         else:
             time = simulation.time(file_name)
-            if comp is not None:
-                dd_qt = getattr(simulation, quantity_name)(
-                    file_name, comp=comp
-                )
-            else:
-                dd_qt = getattr(simulation, quantity_name)(file_name)
+            dd_qt = getattr(simulation, quantity_name)(file_name, **kwargs)
         global_time.append(time)
         compute_spherical_harmonics_decomposition(
             sph_harm_dict,
