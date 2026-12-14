@@ -23,7 +23,8 @@ class InnerCoreData:
                 self.__path = path
         if self.__full_path is None:
             raise ValueError(
-                "Innercore postprocessing does not exist, please run the 'Supernova postprocessing'."
+                "Innercore postprocessing does not exist, please run the"
+                " 'Supernova postprocessing'."
             )
         self.tob = tob
         self.__dim = dim

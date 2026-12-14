@@ -23,7 +23,8 @@ class PNSCoreData:
                 self.__path = path
         if self.__full_path is None:
             raise ValueError(
-                "PNS core postprocessing does not exist, please run the 'Supernova postprocessing'."
+                "PNS core postprocessing does not exist, please run the "
+                "'Supernova postprocessing'."
             )
         self.__tidal_fname = "tidal_postprocessing.h5"
         self.tob = tob

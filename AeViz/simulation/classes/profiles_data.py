@@ -25,7 +25,8 @@ class ProfilesData:
                 self.__path = path
         if self.__full_path is None:
             raise ValueError(
-                "Profiles not stored, please run the 'Supernova postprocessing'."
+                "Profiles not stored, please run the "
+                "'Supernova postprocessing'."
             )
         self.tob = tob
         self.__dim = dim
