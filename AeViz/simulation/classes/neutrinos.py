@@ -23,10 +23,12 @@ class NeutrinoData:
                 self.__path = path
         if self.__full_path is None:
             raise ValueError(
-                "Neutrino postprocessing does not exist, please run the 'Neutrino postprocessing'."
+                "Neutrino postprocessing does not exist, please run the "
+                "'Neutrino postprocessing'."
             )
         self.tob = tob
         self.__dim = dim
+        self.grid = grid
 
     @smooth
     @derive

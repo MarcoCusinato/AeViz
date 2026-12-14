@@ -27,6 +27,7 @@ class InnerCoreData:
             )
         self.tob = tob
         self.__dim = dim
+        self.grid = grid
 
     @smooth
     @derive

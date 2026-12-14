@@ -31,6 +31,7 @@ class PNSData:
         self.__neutrino_fname = "neutrino_postprocessing.h5"
         self.tob = tob
         self.__dim = dim
+        self.grid = grid
 
     @smooth
     @derive

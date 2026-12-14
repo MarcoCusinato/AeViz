@@ -28,6 +28,7 @@ class PNSCoreData:
         self.__tidal_fname = "tidal_postprocessing.h5"
         self.tob = tob
         self.__dim = dim
+        self.grid = grid
 
     @smooth
     @derive
