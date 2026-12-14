@@ -908,7 +908,6 @@ def __compute_3D_global_local_quantities(
         vturb = np.nansum((v - vrot * e_rot) ** 2, axis=0) * vel_unit**2
         vrot = vrot * vel_unit
         R = R * simulation.grid.radius.unit
-        print(R.unit)
     PNS_dictionary["global"]["I"].append(
         np.nansum((dmass.to(u.g) * R**2)[PNS_mask])
     )
