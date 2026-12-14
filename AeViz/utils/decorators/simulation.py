@@ -70,7 +70,10 @@ def derive(func):
                 if kwargs["der"] in ["time", "t"]:
                     raise AttributeError("No time provided in aerray")
                 elif kwargs["der"] in ["r", "radius"]:
-                    r = args[0].cell.radius(args[0].ghost)
+                    if hasattr(args[0], "cell"):
+                        r = args[0].cell.radius(args[0].ghost)
+                    else:
+                        r = args[0].grid.radius
                     if not len(r) in dd.shape:
                         raise AttributeError(
                             f"No dimension to derive. "
@@ -85,30 +88,93 @@ def derive(func):
                         raise AttributeError(
                             "Sorry, you do not have a second dimension"
                         )
-                    theta = args[0].cell.theta(args[0].ghost)
+                    if hasattr(args[0], "cell"):
+                        theta = args[0].cell.theta(args[0].ghost)
+                        r = args[0].cell.radius(args[0].ghost)
+                    else:
+                        theta = args[0].grid.theta
+                        r = args[0].grid.radius
+
                     if not len(theta) in dd.shape:
                         raise AttributeError(
                             f"No dimension to derive. "
                             f"Theta has {len(theta)} points "
                             f"and data has {dd.shape}"
                         )
+                    if not len(r) in dd.shape:
+                        raise AttributeError(
+                            f"No dimension to derive. "
+                            f"Radius has {len(r)} points "
+                            f"and data has {dd.shape}"
+                        )
                     data[i] = IDL_derivative(
                         theta, dd, axis=dd.shape.index(len(theta))
+                    )
+                    nm, lb, cm, lg = (
+                        data[i].name,
+                        data[i].label,
+                        data[i].cmap,
+                        data[i].log,
+                    )
+                    while r.ndim < data[i].ndim:
+                        r = r[None, ...]
+                    data[i] = data[i] / r
+                    data[i].set(
+                        name=nm,
+                        label=merge_strings(r"$\frac{1}{r}$", lb),
+                        cmap=cm,
+                        log=lg,
+                        lmits=[data[i].value.min(), data[i].value.max()],
                     )
                 elif kwargs["der"] in ["phi", "ph"]:
                     if args[0].dim < 3:
                         raise AttributeError(
                             "Sorry, you do not have a third dimension"
                         )
-                    phi = args[0].cell.phi(args[0].ghost)
+                    if hasattr(args[0], "cell"):
+                        phi = args[0].cell.phi(args[0].ghost)
+                        theta = args[0].cell.theta(args[0].ghost)
+                        r = args[0].cell.radius(args[0].ghost)
+                    else:
+                        phi = args[0].grid.phi
+                        theta = args[0].grid.theta
+                        r = args[0].grid.radius
                     if not len(phi) in dd.shape:
                         raise AttributeError(
                             f"No dimension to derive. "
                             f"Phi has {len(phi)} points "
                             f"and data has {dd.shape}"
                         )
+                    if not len(theta) in dd.shape:
+                        raise AttributeError(
+                            f"No dimension to derive. "
+                            f"Theta has {len(theta)} points "
+                            f"and data has {dd.shape}"
+                        )
+                    if not len(r) in dd.shape:
+                        raise AttributeError(
+                            f"No dimension to derive. "
+                            f"Radius has {len(r)} points "
+                            f"and data has {dd.shape}"
+                        )
+                    theta = theta[None, :, None]
+                    r = r[None, None, :]
                     data[i] = IDL_derivative(
                         phi, dd, axis=dd.shape.index(len(phi))
+                    )
+                    nm, lb, cm, lg = (
+                        data[i].name,
+                        data[i].label,
+                        data[i].cmap,
+                        data[i].log,
+                    )
+                    data[i] = data[i] / (r * np.sin(theta))
+                    data[i].set(
+                        name=nm,
+                        label=merge_strings(r"$\frac{1}{r\sin\theta}$", lb),
+                        cmap=cm,
+                        log=lg,
+                        lmits=[data[i].value.min(), data[i].value.max()],
                     )
             elif isinstance(dd, aeseries):
                 if "der" in kwargs:

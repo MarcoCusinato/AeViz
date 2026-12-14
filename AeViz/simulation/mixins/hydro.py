@@ -75,6 +75,21 @@ class HydroMethods(SimulationCore):
         )
         return data
 
+    def mass_grid(self, file_name, **kwargs):
+        """
+        Calculates the grid in mass at a specific timestep
+        """
+        dm = np.sum(self.mass(file_name), axis=tuple(range(self.dim - 1)))
+        mgrid = np.cumsum(dm.to(u.M_sun))
+        mgrid.set(
+            label=r"$M$",
+            name="mass_grid",
+            log=False,
+            cmap=None,
+            limits=[0, mgrid.max().value],
+        )
+        return mgrid
+
     ## ENERGY
     @get_grid
     @smooth
