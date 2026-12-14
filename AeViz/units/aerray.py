@@ -42,7 +42,14 @@ if not hasattr(UnitBase, "_original_rlshift"):
 
 class aerray(np.ndarray):
     def __new__(
-        cls, value, unit=None, name=None, label=None, cmap=None, limits=None, log=False
+        cls,
+        value,
+        unit=None,
+        name=None,
+        label=None,
+        cmap=None,
+        limits=None,
+        log=False,
     ):
         obj = np.asarray(value).view(cls)
         obj.unit = unit if unit else u.dimensionless_unscaled
@@ -104,7 +111,13 @@ class aerray(np.ndarray):
                 else:
                     nm, lb, cm, lm, lg = None, None, None, None, False
                 return aerray(
-                    self.value + other_converted.value, self.unit, nm, lb, cm, lm, lg
+                    self.value + other_converted.value,
+                    self.unit,
+                    nm,
+                    lb,
+                    cm,
+                    lm,
+                    lg,
                 )
             else:
                 raise ValueError(
@@ -180,7 +193,13 @@ class aerray(np.ndarray):
                 else:
                     nm, lb, cm, lm, lg = None, None, None, None, False
                 return aerray(
-                    self.value - other_converted.value, self.unit, nm, lb, cm, lm, lg
+                    self.value - other_converted.value,
+                    self.unit,
+                    nm,
+                    lb,
+                    cm,
+                    lm,
+                    lg,
                 )
             else:
                 raise ValueError(
@@ -219,7 +238,9 @@ class aerray(np.ndarray):
             if self.unit.is_equivalent(other.unit):
                 other_converted = other.to(self.unit)
                 if self.ndim == 0:
-                    self.fill(self.item() - other_converted.item())  # Handle 0-D case
+                    self.fill(
+                        self.item() - other_converted.item()
+                    )  # Handle 0-D case
                 else:
                     self.value = self.value - other_converted.value
                 return self
@@ -271,7 +292,9 @@ class aerray(np.ndarray):
                 other = other.to(self.unit)
             except:
                 pass
-            return aerray(self.value * other.value, unit=self.unit * other.unit)
+            return aerray(
+                self.value * other.value, unit=self.unit * other.unit
+            )
         elif isinstance(other, (int, float, np.ndarray)):
             # Fixing labels
             if isinstance(other, int):
@@ -356,7 +379,9 @@ class aerray(np.ndarray):
                 other = other.to(self.unit)
             except:
                 pass
-            return aerray(self.value / other.value, unit=self.unit / other.unit)
+            return aerray(
+                self.value / other.value, unit=self.unit / other.unit
+            )
         elif isinstance(other, (int, float, np.ndarray)):  # Scalar division
             # Fixing labels
             if isinstance(other, int):
@@ -380,7 +405,9 @@ class aerray(np.ndarray):
                 log=self.log,
             )
         elif type(other).__name__ == "aeseries":
-            raise TypeError("Division does not work between aerray and aeseries.")
+            raise TypeError(
+                "Division does not work between aerray and aeseries."
+            )
         return NotImplemented
 
     def __rtruediv__(self, other):
@@ -397,7 +424,9 @@ class aerray(np.ndarray):
                 limits=self.limits,
                 log=self.log,
             )
-        if isinstance(other, (int, float, np.ndarray)):  # Scalar divided by aerray
+        if isinstance(
+            other, (int, float, np.ndarray)
+        ):  # Scalar divided by aerray
             if isinstance(other, int):
                 new_label = r"%d / %s" % (other, self.label)
             elif isinstance(other, float):
@@ -476,7 +505,10 @@ class aerray(np.ndarray):
         # Check that none of the limits is NaN
         if self.limits is not None:
             try:
-                new_limits = [self.limits[0] ** exponent, self.limits[1] ** exponent]
+                new_limits = [
+                    self.limits[0] ** exponent,
+                    self.limits[1] ** exponent,
+                ]
             except:
                 new_limits = self.limits
         else:
@@ -522,6 +554,30 @@ class aerray(np.ndarray):
             return other.__ge__(self)
         return np.less(self, other)
 
+    def __reduce__(self):
+        reconstruct, args, state = super().__reduce__()
+        extra = (
+            self.unit,
+            self.name,
+            self.label,
+            self.cmap,
+            self.limits,
+            self.log,
+        )
+        return reconstruct, args, state + extra
+
+    def __setstate__(self, state):
+        base_state, extra = state[:5], state[5:]
+        (
+            self.unit,
+            self.name,
+            self.label,
+            self.cmap,
+            self.limits,
+            self.log,
+        ) = extra
+        super().__setstate__(base_state)
+
     ## Functions redefinition
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
@@ -545,9 +601,11 @@ class aerray(np.ndarray):
         for i in inputs:
             if isinstance(i, aerray):
                 old_unit = i.unit
-                if ufunc in [np.sin, np.cos, np.tan] and not old_unit.is_equivalent(
-                    u.radian
-                ):
+                if ufunc in [
+                    np.sin,
+                    np.cos,
+                    np.tan,
+                ] and not old_unit.is_equivalent(u.radian):
                     raise ValueError(
                         "Trigonometric functions require "
                         "dimensionless quantities or angles, "
@@ -573,7 +631,10 @@ class aerray(np.ndarray):
                 # Check that none of the limits is NaN
                 new_label = apply_symbol(self.label, r"\tan")
                 if self.limits is not None:
-                    new_limits = [np.tan(self.limits[0]), np.tan(self.limits[1])]
+                    new_limits = [
+                        np.tan(self.limits[0]),
+                        np.tan(self.limits[1]),
+                    ]
                 else:
                     new_limits = self.limits
         elif ufunc in [np.exp, np.log]:
@@ -581,7 +642,10 @@ class aerray(np.ndarray):
             if ufunc == np.exp:
                 new_label = apply_symbol(self.label, r"\exp")
                 if self.limits is not None:
-                    new_limits = [np.exp(self.limits[0]), np.exp(self.limits[1])]
+                    new_limits = [
+                        np.exp(self.limits[0]),
+                        np.exp(self.limits[1]),
+                    ]
                 else:
                     new_limits = self.limits
             elif ufunc == np.log:
@@ -603,8 +667,12 @@ class aerray(np.ndarray):
         elif ufunc == np.sqrt:
             new_unit = old_unit**0.5
             if self.limits is not None:
-                lim0 = np.sign(self.limits[0]) * np.sqrt(np.abs(self.limits[0]))
-                lim1 = np.sign(self.limits[1]) * np.sqrt(np.abs(self.limits[1]))
+                lim0 = np.sign(self.limits[0]) * np.sqrt(
+                    np.abs(self.limits[0])
+                )
+                lim1 = np.sign(self.limits[1]) * np.sqrt(
+                    np.abs(self.limits[1])
+                )
                 liminf = np.nanmin([lim0, lim1])
                 limsup = np.nanmax([lim0, lim1])
                 new_limits = [liminf, limsup]
@@ -666,7 +734,9 @@ class aerray(np.ndarray):
         """Custom `concatenate` implementation for `aerray`."""
         # Ensure all elements are `aerray`
         if not all(isinstance(arr, aerray) for arr in arrays):
-            raise TypeError("All inputs to concatenate must be aerray instances.")
+            raise TypeError(
+                "All inputs to concatenate must be aerray instances."
+            )
 
         # Ensure all units match
         units = {arr.unit for arr in arrays}
@@ -674,7 +744,8 @@ class aerray(np.ndarray):
             arrays = [arr.to(arrays[0].unit) for arr in arrays]
         # Concatenate raw values and return a new `aerray`
         concatenated_values = np.concatenate(
-            [[arr.value] if arr.ndim == 0 else arr.value for arr in arrays], axis=axis
+            [[arr.value] if arr.ndim == 0 else arr.value for arr in arrays],
+            axis=axis,
         )
         return aerray(
             concatenated_values,
@@ -691,7 +762,9 @@ class aerray(np.ndarray):
         """Custom `stack' implementation for aerrays"""
         # Ensure all elements are `aerray`
         if not all(isinstance(arr, aerray) for arr in arrays):
-            raise TypeError("All inputs to concatenate must be aerray instances.")
+            raise TypeError(
+                "All inputs to concatenate must be aerray instances."
+            )
 
         # Ensure all units match
         units = {arr.unit for arr in arrays}
@@ -699,7 +772,8 @@ class aerray(np.ndarray):
             arrays = [arr.to(arrays[0].unit) for arr in arrays]
         # Concatenate raw values and return a new `aerray`
         stacked_values = np.stack(
-            [[arr.value] if arr.ndim == 0 else arr.value for arr in arrays], axis=axis
+            [[arr.value] if arr.ndim == 0 else arr.value for arr in arrays],
+            axis=axis,
         )
         return aerray(
             stacked_values,
@@ -740,7 +814,9 @@ class aerray(np.ndarray):
         if isinstance(x, aerray) and isinstance(y, aerray):
             if not x.unit.is_equivalent(y.unit):
                 raise ValueError(f"Cannot mix units: {x.unit} and {y.unit}")
-            return aerray(np.where(condition, x.value, y.to(x.unit).value), unit=x.unit)
+            return aerray(
+                np.where(condition, x.value, y.to(x.unit).value), unit=x.unit
+            )
         elif isinstance(x, aerray):
             return aerray(
                 np.where(condition, x.value, y),
@@ -772,7 +848,9 @@ class aerray(np.ndarray):
         other = args[1]
         if isinstance(other, aerray):
             if not main.unit.is_equivalent(other.unit):
-                raise TypeError(f"Cannot compare {main.unit} with {other.unit}")
+                raise TypeError(
+                    f"Cannot compare {main.unit} with {other.unit}"
+                )
             other = other.to(main.unit)
             return function(main.value, other.value)
         elif isinstance(other, (int, float, np.ndarray)):
@@ -805,7 +883,15 @@ class aerray(np.ndarray):
 
         # Convert back to aerray with correct unit
         return tuple(
-            aerray(grid, arr.unit, arr.name, arr.label, arr.cmap, arr.limits, arr.log)
+            aerray(
+                grid,
+                arr.unit,
+                arr.name,
+                arr.label,
+                arr.cmap,
+                arr.limits,
+                arr.log,
+            )
             for (grid, arr) in zip(grids, arrays)
         )
 
@@ -845,6 +931,8 @@ class aerray(np.ndarray):
             self[:] = new_value
 
     def to(self, unit):
+        if self.unit == unit:
+            return self
         conversion = self.unit.to(unit)
         return aerray(
             self.value * conversion,
