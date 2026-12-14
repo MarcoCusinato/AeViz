@@ -2,8 +2,6 @@ import os
 import platform
 import sys
 
-from AeViz.cell.cell import cell as cl
-
 dim_keys = {1: "1D", 2: "2D", 3: "3D"}
 
 
@@ -179,7 +177,8 @@ def list_of_paths(files_path, single_paths):
     """
     Returns list of all simulation paths to include
     in:
-        files_path: list of strings, path to the file containing the simulations paths.
+        files_path: list of strings, path to the file containing the
+                    simulations paths.
         single_paths: list of the simulation paths to include.
     """
     if single_paths:
@@ -222,6 +221,8 @@ def check_subpaths_for_simulations(path, simDict, simulations):
     we use its presence as a criterion. If a simulation is fuond, it is stored
     in the simulations dictionary.
     """
+    from AeViz.cell.cell import cell as cl
+
     try:
         dirs = remove_not_useful_folders(os.listdir(path))
     except:
