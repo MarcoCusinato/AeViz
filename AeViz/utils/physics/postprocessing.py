@@ -16,6 +16,7 @@ from AeViz.utils.files.path_utils import (
     check_existence,
     get_postprocessing_checkpoints,
 )
+from AeViz.utils.files.restart_utils import sync_postprocessing
 from AeViz.utils.physics.deformability_postprocessing import (
     compute_tidal_love,
     declare_tidal_dictionary,
@@ -82,6 +83,17 @@ def supernova_postprocessing(
     file_list = simulation.hdf_file_list
     pns_processed = []
     if check_existence(simulation, "PNS_postprocessing.h5"):
+        sync_postprocessing(
+            simulation,
+            [
+                "profiles_postprocessing.h5",
+                "PNScore_postprocessing.h5",
+                "PNS_postprocessing.h5",
+                "innercore_postprocessing.h5",
+                "shock_postprocessing.h5",
+                "gain_postprocessing.h5",
+            ],
+        )
         pns_processed = load_dataset(
             simulation.storage_path,
             "PNS_postprocessing.h5",
@@ -406,6 +418,13 @@ def supernova_neutrino_postprocessing(
     file_list = simulation.hdf_file_list
     postprocessed = []
     if check_existence(simulation, "neutrino_postprocessing.h5"):
+        sync_postprocessing(
+            simulation,
+            [
+                "neutrino_reduced_postprocessing.h5",
+                "neutrino_postprocessing.h5",
+            ],
+        )
         postprocessed = load_dataset(
             simulation.storage_path,
             "neutrino_postprocessing.h5",
