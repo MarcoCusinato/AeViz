@@ -17,8 +17,8 @@ def declare_spherical_harmonics_dicionary(dim):
 
 
 def create_metadata_spherical_harmonics(quantity):
-    name = quantity.name + "spherical_harmonic_decomposition"
-    namesq = quantity.name + "spherical_harmonic_decomposition_summed"
+    name = quantity.name + "_spherical_harmonic_decomposition"
+    namesq = quantity.name + "_spherical_harmonic_decomposition_summed"
     label = quantity.label
     cmap = "YlGn"
     if "_" in label:

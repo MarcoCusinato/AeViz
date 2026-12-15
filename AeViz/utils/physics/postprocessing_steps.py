@@ -40,6 +40,11 @@ from AeViz.utils.physics.shock_postprocessing import (
     compute_shock_postprocessing,
     declare_shock_dictionary,
 )
+from AeViz.utils.physics.spherical_harmonics_postprocessing import (
+    compute_spherical_harmonics_decomposition,
+    create_metadata_spherical_harmonics,
+    declare_spherical_harmonics_dicionary,
+)
 
 
 def declare_supernova_dictionaries(simulation: Simulation) -> dict:
@@ -250,7 +255,7 @@ def neutrino_step(
         context["index_phi"],
         pns_mass,
     )
-    return time, bool(save_loc), neutrino_dict, neutrino_red_dict
+    return time, save_loc, neutrino_dict, neutrino_red_dict
 
 
 def gws_step(
@@ -312,3 +317,45 @@ def tidal_step(simulation: Simulation, task: tuple[aerray]) -> dict:
     tidal_dict = declare_tidal_dictionary()
     compute_tidal_love(tidal_dict, simulation, *task)
     return tidal_dict
+
+
+def spherical_harmonics_timestep(
+    context: dict, task: tuple[str | None, aerray | None, aerray | None]
+) -> tuple[aerray, dict]:
+    """
+    Computes the spherical harmonics decomposition for a single timestep
+    and for the selected quantity
+
+    Parameters
+    ----------
+    context : dict
+        contains the simulation object, name of the quantity to get,
+        the maximum harmonic index to compute, solid angle element,
+        spherical harmonics object, and id the quantity is coming from
+        the postprocessing
+    task : tuple[str | None, aerray | None,aerray | None]
+        file name, time, step to compute
+
+    Returns
+    -------
+    tuple[aerray,dict]
+        time, dictionary containing the computed timestep
+    """
+    file_name, time, dd_qt = task
+    simulation = context["simulation"]
+    spher_meta = None
+    if not context["ispostprocessed"]:
+        time = simulation.time(file_name)
+        quantity = getattr(simulation, context["quantity_name"])
+        dd_qt = quantity(file_name, **context["kwargs"])
+    spher_meta = create_metadata_spherical_harmonics(dd_qt)
+    sph_harm_dict = declare_spherical_harmonics_dicionary(simulation.dim)
+    compute_spherical_harmonics_decomposition(
+        sph_harm_dict,
+        context["spher_harm"],
+        dd_qt,
+        simulation,
+        context["dOmega"],
+        context["lmax"],
+    )
+    return time, sph_harm_dict, spher_meta

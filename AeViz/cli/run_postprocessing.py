@@ -66,6 +66,12 @@ def main(args=None):
         help="The name of the timestep from which to restart the "
         "postprocessing.",
     )
+    parser.add_argument(
+        "--processes",
+        default=1,
+        type=int,
+        help="Number of processes to use.",
+    )
     args = parser.parse_args()
     sim = Simulation(args.sim_name, args.sim_path)
     sim.neglect_new()  ## Probably not needed, here just for legacy reasons.
@@ -148,14 +154,19 @@ def main(args=None):
     sph_harms = args.spherical_harmonics
     if args.show_warnings:
         for pp in pbar:
-            pp(sim, True)
+            pp(sim, True, args.processes)
         pbar_harmonics = tqdm(
             sph_harms,
             f"Spherical harmonics for {sim.simulation_name}",
             colour="#e8f405",
         )
         for sp in pbar_harmonics:
-            spherical_harmonics_postprocessing(sim, sp, True)
+            spherical_harmonics_postprocessing(
+                sim,
+                sp,
+                True,
+                args.processes,
+            )
     else:
         with (
             np.errstate(divide="ignore", invalid="ignore"),
@@ -166,14 +177,16 @@ def main(args=None):
             )
             warnings.filterwarnings("ignore", message="Mean of empty slice")
             for pp in pbar:
-                pp(sim, True)
+                pp(sim, True, args.processes)
             pbar_harmonics = tqdm(
                 sph_harms,
                 f"Spherical harmonics for {sim.simulation_name}",
                 colour="#e8f405",
             )
             for sp in pbar_harmonics:
-                spherical_harmonics_postprocessing(sim, sp, True)
+                spherical_harmonics_postprocessing(
+                    sim, sp, True, args.processes
+                )
 
 
 if __name__ == "__main__":
