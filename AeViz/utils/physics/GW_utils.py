@@ -547,42 +547,27 @@ def calculate_h(
 def __get_correction_evolution(simulation, r, radius, amplitude):
     ## get the correspondig radius
     if isinstance(r, str):
-        rs = r.split("-")
-        if len(rs) == 1:
-            rr = rs[0]
-            rt = "avg"
-            rc = None
-        elif len(rs) == 2:
-            rr = rs[0]
-            rt = rs[1] if rs[1] in ["avg", "max", "min"] else "avg"
-            rc = rs[1] if rs[1] not in ["avg", "max", "min", "full"] else None
-        elif len(rs) == 3:
-            rr = rs[0]
-            rt = (
-                rs[1]
-                if rs[1] in ["avg", "max", "min"]
-                else rs[2]
-                if rs[2] in ["avg", "max", "min"]
-                else "avg"
-            )
-            rc = (
-                rs[1]
-                if rs[1] not in ["avg", "max", "min", "full"]
-                else rs[2]
-                if rs[2] not in ["avg", "max", "min", "full"]
-                else None
-            )
-        if "." in rr:
-            subclass = rr.split(".")
-            r = getattr(getattr(simulation, subclass[0]), rr[1])
+        subclass = None
+        kw = {}
+        if "." in r:
+            rs = r.split(".")
+            subclass = rs[0]
+            r = rs[1]
+        if "-" in r:
+            rs = r.split("-")
+            for rrs in rs[1:]:
+                if "=" in rrs:
+                    rrkw = rrs.split("=")
+                    kw[rrkw[0]] = rrkw[1]
+            r = rs[0]
+
+        if subclass is None:
+            r = getattr(simulation, r)(**kw).data
         else:
-            r = getattr(simulation, rr)
-        r = r(rad=rt) if rc is None else r(rad=rt, comp=rc)
-        rindex = np.argmax(radius[None, :] >= r.data[:, None], axis=-1)
+            r = getattr(getattr(simulation, subclass), r)(**kw).data
+        rindex = np.argmax(radius[None, :] >= r[:, None], axis=-1)
         corr = amplitude[rindex, np.arange(amplitude.shape[1])]
-        rindex = (
-            radius[:, None] * np.ones(r.data.shape)[None, :] <= r.data[None, :]
-        )
+        rindex = radius[:, None] * np.ones(r.shape)[None, :] <= r[None, :]
     elif isinstance(r, float):
         r = r * radius.unit
         rindex = np.argmax(radius >= r)
@@ -643,15 +628,15 @@ def __calculate_strain_2D(
     out_strains = [create_series(time, data["full_hpleq"])]
     if len(radii) == 1:
         if not radii[0] in [
-            "PNScore.radius-full",
-            "PNS.radius-full",
-            "innercore.radius-full",
-            "shock.radius-full",
+            "PNScore.radius-rad=full",
+            "PNS.radius-rad=full",
+            "innercore.radius-rad=full",
+            "shock.radius-rad=full",
         ]:
             corr_r1, mask_r1 = __get_correction_evolution(
-                simulation, radii, radius, data["corr"]
+                simulation, radii[0], radius, data["corr"]
             )
-            out_strains.extend(
+            out_strains.append(
                 __compute_2D_partial_strain(
                     data["matter_strain"],
                     time,
@@ -668,7 +653,7 @@ def __calculate_strain_2D(
         else:
             rr = (
                 radii[0]
-                .replace("-full", "")
+                .replace("-rad=full", "")
                 .replace("radius", "")
                 .replace("PNScore", "core")
                 .replace(".", "")
@@ -677,21 +662,21 @@ def __calculate_strain_2D(
             )
             out_strains.append(create_series(time, data[rr]))
     elif len(radii) == 2:
-        if radii == ["PNScore.radius-full", "PNS.radius-full"]:
+        if radii == ["PNScore.radius-rad=full", "PNS.radius-rad=full"]:
             out_strains.extend(
                 create_series(time, data["core_hpleq"], data["pns_env_hpleq"])
             )
-        elif radii == ["PNScore.radius-full", "innercore.radius-full"]:
+        elif radii == ["PNScore.radius-rad=full", "innercore.radius-rad=full"]:
             out_strains.extend(
                 create_series(
                     time, data["core_hpleq"], data["sonic_env_hpleq"]
                 )
             )
-        elif radii == ["PNS.radius-full", "innercore.radius-full"]:
+        elif radii == ["PNS.radius-rad=full", "innercore.radius-rad=full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["out_pns_hpleq"])
             )
-        elif radii == ["PNS.radius-full", "shock.radius-full"]:
+        elif radii == ["PNS.radius-rad=full", "shock.radius-rad=full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["shocked_hpleq"])
             )
@@ -699,7 +684,7 @@ def __calculate_strain_2D(
             corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii[0], radius, data["corr"]
             )
-            out_strains.extend(
+            out_strains.append(
                 __compute_2D_partial_strain(
                     data["matter_strain"],
                     time,
@@ -716,7 +701,7 @@ def __calculate_strain_2D(
             corr_r2, mask_r2 = __get_correction_evolution(
                 simulation, radii[1], radius, data["corr"]
             )
-            out_strains.extend(
+            out_strains.append(
                 __compute_2D_partial_strain(
                     data["matter_strain"],
                     time,
@@ -751,11 +736,11 @@ def __calculate_strain_2D(
             )
             return create_series(tm, otstr)
 
-        if radii[:2] == ["PNS.core_radius-full", "PNS.radius-full"]:
+        if radii[:2] == ["PNS.core_radius-rad=full", "PNS.radius-rad=full"]:
             out_strains.extend(
                 create_series(time, data["core_hpleq"], data["pns_env_hpleq"])
             )
-            out_strains.extend(
+            out_strains.append(
                 __get_out_strain(
                     simulation,
                     radius,
@@ -768,13 +753,16 @@ def __calculate_strain_2D(
                     data["matter_strain"],
                 )
             )
-        elif radii[:2] == ["PNScore.radius-full", "innercore.radius-full"]:
+        elif radii[:2] == [
+            "PNScore.radius-rad=full",
+            "innercore.radius-rad=full",
+        ]:
             out_strains.extend(
                 create_series(
                     time, data["core_hpleq"], data["sonic_env_hpleq"]
                 )
             )
-            out_strains.extend(
+            out_strains.append(
                 __get_out_strain(
                     simulation,
                     radius,
@@ -787,11 +775,11 @@ def __calculate_strain_2D(
                     data["matter_strain"],
                 )
             )
-        elif radii[:2] == ["PNS.radius-full", "innercore.radius-full"]:
+        elif radii[:2] == ["PNS.radius-rad=full", "innercore.radius-rad=full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["out_pns_hpleq"])
             )
-            out_strains.extend(
+            out_strains.append(
                 __get_out_strain(
                     simulation,
                     radius,
@@ -804,7 +792,7 @@ def __calculate_strain_2D(
                     data["matter_strain"],
                 )
             )
-        elif radii[:2] == ["PNS.radius-full", "shock.radius-full"]:
+        elif radii[:2] == ["PNS.radius-rad=full", "shock.radius-rad=full"]:
             out_strains.extend(
                 create_series(time, data["pns_hpleq"], data["shocked_hpleq"])
             )
@@ -825,7 +813,7 @@ def __calculate_strain_2D(
             corr_r1, mask_r1 = __get_correction_evolution(
                 simulation, radii[0], radius, data["corr"]
             )
-            out_strains.extend(
+            out_strains.append(
                 __compute_2D_partial_strain(
                     data["matter_strain"],
                     time,
@@ -842,7 +830,7 @@ def __calculate_strain_2D(
             corr_r2, mask_r2 = __get_correction_evolution(
                 simulation, radii[1], radius, data["corr"]
             )
-            out_strains.extend(
+            out_strains.append(
                 __compute_2D_partial_strain(
                     data["matter_strain"],
                     time,
@@ -859,7 +847,7 @@ def __calculate_strain_2D(
             corr_r3, mask_r3 = __get_correction_evolution(
                 simulation, radii[2], radius, data["corr"]
             )
-            out_strains.extend(
+            out_strains.append(
                 __compute_2D_partial_strain(
                     data["matter_strain"],
                     time,
@@ -950,13 +938,13 @@ def __compute_3D_partial_strain(
 ):
     if len(radii) == 1:
         if not radii[0] in [
-            "PNScore.radius-full",
-            "PNS.radius-full",
-            "innercore.radius-full",
-            "shock.radius-full",
+            "PNScore.radius-rad=full",
+            "PNS.radius-rad=full",
+            "innercore.radius-rad=full",
+            "shock.radius-rad=full",
         ]:
             corr_r1, mask_r1 = __get_correction_evolution(
-                simulation, radii, radius, data["corr"][:, m, :]
+                simulation, radii[0], radius, data["corr"][:, m, :]
             )
 
             dd = __compute_partial_corrected_3D_strain(
@@ -978,7 +966,7 @@ def __compute_3D_partial_strain(
         else:
             rr = (
                 radii[0]
-                .replace("-full", "")
+                .replace("-rad=full", "")
                 .replace("radius", "")
                 .replace("PNScore", "core")
                 .replace(".", "")
@@ -996,16 +984,16 @@ def __compute_3D_partial_strain(
             out_strains[0].set(name=nm, label=lb, limits=lm, log=lg, cmap=cm)
     elif len(radii) == 2:
         to_compute = True
-        if radii == ["PNScore.radius-full", "PNS.radius-full"]:
+        if radii == ["PNScore.radius-rad=full", "PNS.radius-rad=full"]:
             to_compute = False
             st1, st2 = "core_hpleq", "pns_env_hpleq"
-        elif radii == ["PNScore.radius-full", "innercore.radius-full"]:
+        elif radii == ["PNScore.radius-rad=full", "innercore.radius-rad=full"]:
             to_compute = False
             st1, st2 = "core_hpleq", "sonic_env_hpleq"
-        elif radii == ["PNS.radius-full", "innercore.radius-full"]:
+        elif radii == ["PNS.radius-rad=full", "innercore.radius-rad=full"]:
             to_compute = False
             st1, st2 = "pns_hpleqout_pns_hpleq"
-        elif radii == ["PNS.radius-full", "shock.radius-full"]:
+        elif radii == ["PNS.radius-rad=full", "shock.radius-rad=full"]:
             to_compute = False
             st1, st2 = "pns_hpleq", "shocked_hpleq"
         if not to_compute:
@@ -1090,20 +1078,23 @@ def __compute_3D_partial_strain(
             return create_series(tm, otstr)
 
         to_compute = True
-        if radii[:2] == ["PNScore.radius-full", "PNS.radius-full"]:
+        if radii[:2] == ["PNScore.radius-rad=full", "PNS.radius-rad=full"]:
             to_compute = False
             st1, st2, st3 = "core_hpleq", "pns_env_hpleq", "PNS_radius-avg"
-        elif radii[:2] == ["PNScore.radius-full", "innercore.radius-full"]:
+        elif radii[:2] == [
+            "PNScore.radius-rad=full",
+            "innercore.radius-rad=full",
+        ]:
             to_compute = False
             st1, st2, st3 = "core_hpleq", "sonic_env_hpleq", "PNS_radius-avg"
-        elif radii[:2] == ["PNS.radius-full", "innercore.radius-full"]:
+        elif radii[:2] == ["PNS.radius-rad=full", "innercore.radius-rad=full"]:
             to_compute = False
             st1, st2, st3 = (
                 "pns_hpleq",
                 "out_pns_hpleq",
                 "innercore_radius-avg",
             )
-        elif radii[:2] == ["PNS.radius-full", "shock.radius-full"]:
+        elif radii[:2] == ["PNS.radius-rad=full", "shock.radius-rad=full"]:
             to_compute = False
             st1, st2, st3 = "pns_hpleq", "shocked_hpleq", "shock_radius-avg"
         if to_compute:
