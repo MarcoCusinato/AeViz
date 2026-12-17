@@ -1,1 +1,1 @@
-from .strain import GWstrain
+from .strain import GWstrain  # noqa: N999
