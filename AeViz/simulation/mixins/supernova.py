@@ -14,6 +14,9 @@ from AeViz.simulation.classes.pnscore_data import PNSCoreData
 from AeViz.simulation.classes.profiles_data import ProfilesData
 from AeViz.simulation.classes.shock_data import ShockData
 from AeViz.simulation.mixins.SimulationBase import SimulationCore
+from AeViz.simulation.mixins.spherical_harmonics import (
+    SphericalHarmonicsMethods,
+)
 from AeViz.units import aerray, u
 from AeViz.utils.decorators.grid import get_grid
 from AeViz.utils.decorators.simulation import hdf_isopen, smooth
@@ -260,6 +263,17 @@ class SupernovaMethods(SimulationCore):
             self.log_path,
             self.storage_path,
             self.tob,
+            self.dim,
+            self,
+        )
+
+    @cached_property
+    def spherical_harmonics(self) -> SphericalHarmonicsMethods:
+        return SphericalHarmonicsMethods(
+            self.tob,
+            self.storage_path,
+            self.grid,
+            self.cell.dr_integration(self.ghost),
             self.dim,
             self,
         )
