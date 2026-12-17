@@ -1097,9 +1097,9 @@ class GWsData:
         residue = aerray(
             residue, u.cm, "residue", r"Res", None, [-150, 150], False
         )
-        IMFs = create_series(time, out_IMFs)[0]
+        IMFs = create_series(time, out_IMFs)
         if kwargs["res"]:
-            IMFs.append(create_series(time, residue)[0])
+            IMFs.append(create_series(time, residue))
         return IMFs
 
     def instantaneous_frequency(

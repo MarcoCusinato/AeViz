@@ -182,50 +182,60 @@ def instant_freq(IMFs, **kwargs):
     return ifreq
 
 
-def HHT_spectra_single_if(IF, IA, frequency_edges):
-    mask = (IF >= frequency_edges[0]) & (IF < frequency_edges[-1])
+def HHT_spectra_single_if(IF, IA, frequency_edges, time_edges):
+    n_f = len(frequency_edges) - 1
+    n_t = len(time_edges) - 1
+
+    t = np.arange(IF.size)
+    t_inds = np.digitize(t, time_edges) - 1
     f_inds = np.digitize(IF, frequency_edges) - 1
-    t_ind = np.arange(f_inds.shape[0])
-    coordinates = np.c_[f_inds.flatten(), t_ind.flatten()].T
-    IA = IA.flatten()[mask]
-    coordinates = coordinates[:, mask]
-    spectra = COO(coordinates, IA, shape=(f_inds.shape[0], IF.size))
-    spectra = spectra.todense()
-    return spectra
+
+    mask = (
+        (IF >= frequency_edges[0])
+        & (IF < frequency_edges[-1])
+        & (t_inds >= 0)
+        & (t_inds < n_t)
+    )
+
+    coordinates = np.vstack([f_inds[mask], t_inds[mask]])
+    spectra = COO(coordinates, IA[mask], shape=(n_f, n_t))
+    return spectra.todense()
 
 
 def HHT_spectra(IMFs, tbins=None, fbins=None, **kwargs):
-
     IF = instant_freq(IMFs, **kwargs)
     IA = instant_ampl(IMFs, **kwargs)
-    _, time_centre = HHT_hist_bins(IMFs[0].time.value, mode="time", bins=tbins)
-    freq_edges, freq_centre = HHT_hist_bins(
-        IMFs[0].time.value, mode="frequency", bins=fbins
-    )
-    if len(IMFs) > 1:
-        spectra = HHT_spectra_single_if(IF[:, 0], IA[:, 0], freq_edges)
-        for i in range(1, len(IMFs)):
-            sp = HHT_spectra_single_if(IF[:, i], IA[:, i], freq_edges)
-            if i == 0:
-                spectra = sp
-            else:
-                spectra += sp
-    else:
-        spectra = HHT_spectra_single_if(IF, IA, freq_edges)
-    tinx = np.ones(time_centre.size, dtype=bool)
-    finx = np.ones(freq_centre.size, dtype=bool)
+    time = IMFs[0].time.value
+
+    time_edges_phys, time_centre = HHT_hist_bins(time, mode="time", bins=tbins)
+    freq_edges, freq_centre = HHT_hist_bins(time, mode="frequency", bins=fbins)
+
+    # convert physical time edges to sample-index units
+    time_edges = np.interp(time_edges_phys, time, np.arange(time.size))
+    # make sure the last sample is included in the last bin
+    time_edges[-1] = time.size
+
+    if IF.ndim == 1:
+        IF = IF[:, None]
+        IA = IA[:, None]
+
+    spectra = None
+    for i in range(IF.shape[1]):
+        sp = HHT_spectra_single_if(IF[:, i], IA[:, i], freq_edges, time_edges)
+        spectra = sp if spectra is None else spectra + sp
+
     return aeseries(
         aerray(
-            spectra[np.ix_(finx, tinx)],
+            spectra,
             u.cm,
             "Amplitude_spectrum",
             r"Amplitude",
             "magma",
-            [0, spectra[np.ix_(finx, tinx)].max() * 0.45],
+            [0, spectra.max() * 0.45],
             False,
         ),
         time=aerray(
-            time_centre[tinx],
+            time_centre,
             IMFs[0].time.unit,
             IMFs[0].time.name,
             IMFs[0].time.label,
@@ -233,7 +243,7 @@ def HHT_spectra(IMFs, tbins=None, fbins=None, **kwargs):
             IMFs[0].time.limits,
         ),
         frequency=aerray(
-            freq_centre[finx], u.Hz, "frequency", r"$f$", None, [0, 2000]
+            freq_centre, u.Hz, "frequency", r"$f$", None, [0, 2000]
         ),
     )
 
