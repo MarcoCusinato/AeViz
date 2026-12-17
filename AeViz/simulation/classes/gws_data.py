@@ -1051,10 +1051,10 @@ class GWsData:
         if not has_pyemd:
             raise LookupError("PyEMD is not installed")
         kwargs.setdefault("res", True)
-        if self.dim == 1:
+        if self.__dim == 1:
             warnings.warn("No GWs in spherical symmetry.")
             return None, None, None
-        elif self.dim == 2:
+        elif self.__dim == 2:
             comp = "h+eq"
         if mode == "EEMD":
             time, IMFs, residue = get_IMFs(self.__post_path, comp)
