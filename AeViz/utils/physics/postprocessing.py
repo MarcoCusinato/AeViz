@@ -817,7 +817,7 @@ def spherical_harmonics_postprocessing(
     }
     tasks = (
         (
-            (f, tm_deco[i + start_index], deco_quantity[:, i + start_index])
+            (f, tm_deco[i + start_index], deco_quantity[..., i + start_index])
             for i, f in enumerate(file_list)
         )
         if ispostprocessed
