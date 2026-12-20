@@ -11,6 +11,8 @@ import scipy.signal.windows
 from numpy.fft import rfft, rfftfreq
 from scipy.optimize import curve_fit
 
+from AeViz.GWs import interferometers
+from AeViz.GWs.interferometers import interferometers_list
 from AeViz.units import aerray, aeseries, u
 from AeViz.units.constants import constants as c
 from AeViz.utils.files.string_utils import apply_symbol, merge_strings
@@ -372,6 +374,9 @@ class GWstrain:
             outdata.fft_config = self.fft_config
         return outdata
 
+    def __rmul__(self, other):
+        return self.__mul__(other)
+
     def __tail(self) -> None:
         """
         Used instead of a window: ramps the final value down to zero with
@@ -684,35 +689,26 @@ class GWstrain:
 
     def load_asd(
         self,
-        asd: np.ndarray | aerray | aeseries,
-        frequency: np.ndarray | aerray = None,
-        name: str | None = None,
+        detector_name: str = "LIGO",
     ) -> None:
         """
-        save a psd in the dictionary
+        Loads a psd from the available ones and saves into a dictionary
 
         Parameters
         ----------
-        asd : np.ndarray | aerray | aeseries
-            The main asd. If it is not an aeserise, it needs the frequency
-        frequency : np.ndarray | aerray, optional
-            frequency of at which the asd is computed, by default None
-        name : str, optional
-            name of the detector, by default None
+        detector_name : str, optional
+            name of the detector, by default LIGO
         """
-        if isinstance(asd, aeseries):
-            self.asds[asd.data.name] = asd
-        else:
-            if frequency is None and name is None:
-                raise KeyError(
-                    "Frequency and name cannot be None if "
-                    "the asd is different than aeseries."
-                )
-            if isinstance(frequency, np.ndarray):
-                frequency = aerray(frequency, u.Hz, name, name)
-            if isinstance(asd, np.ndarray):
-                asd = aerray(asd, (u.Hz ** (-0.5)), name, name)
-            self.asds[name] = aeseries(asd, frequency=frequency)
+        detector_name = detector_name.lower()
+        if not detector_name in interferometers_list:
+            raise ValueError(
+                f"Interferometer {detector_name} not available. "
+                f"Must be one among {interferometers_list}"
+            )
+
+        self.asds[detector_name] = getattr(
+            interferometers, detector_name
+        ).asd()
 
     def get_polarisation(
         self,
@@ -1215,9 +1211,7 @@ class GWstrain:
         df = (self.frequency[1] - self.frequency[0]) / self.frequency**2
         if detector is not None:
             if not detector in self.asds:
-                raise ValueError(
-                    f"Detector not recognised, must be in{self.asds.keys()}"
-                )
+                self.load_asd(detector)
             newASD = interpolate_ASD(self.asds[detector], self.frequency)
             self.SNR_ene[detector] = {
                 "eq": np.sqrt(
@@ -1282,6 +1276,7 @@ class GWstrain:
             evolution, and the frequency
         """
         mode = "ene" if mode == "energy" else mode
+        detector = detector.lower()
         if not detector in getattr(self, f"SNR_{mode}"):
             self.compute_SNR(detector)
         SNR = getattr(self, f"SNR_{mode}")[detector][los]

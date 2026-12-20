@@ -8,3 +8,4 @@ opencv-python
 astropy
 requests
 tqdm
+httpx[http2]

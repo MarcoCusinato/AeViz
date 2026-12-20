@@ -7,9 +7,8 @@ from typing import TYPE_CHECKING
 import h5py
 import numpy as np
 import pandas as pd
-import requests
 
-from AeViz.units import aerray, aeseries, u
+from AeViz.units import aerray, aeseries
 from AeViz.utils.files.path_utils import check_existence
 from AeViz.utils.files.string_utils import units_from_string
 
@@ -499,57 +498,3 @@ def create_series(time, *args):
     if len(series) == 1:
         series = series[0]
     return series
-
-
-def load_asd(path, detector):
-    url = {
-        "LIGOO3H": "https://dcc.ligo.org/public/0165/T2000012/002/aligo_O3actual_H1.txt",
-        "LIGOO3L": "https://dcc.ligo.org/public/0165/T2000012/002/aligo_O3actual_L1.txt",
-        "LIGOO4": "https://dcc.ligo.org/public/0165/T2000012/002/aligo_O4low.txt",
-        "LIGOO4High": "https://dcc.ligo.org/public/0165/T2000012/002/aligo_O4high.txt",
-        "LIGO": "https://dcc.ligo.org/public/0165/T2000012/002/AplusDesign.txt",
-        "VirgoO3": "https://dcc.ligo.org/public/0165/T2000012/002/avirgo_O3actual.txt",
-        "VirgoO4": "https://dcc.ligo.org/public/0165/T2000012/002/avirgo_O4high_NEW.txt",
-        "Virgo": "https://dcc.ligo.org/public/0165/T2000012/002/avirgo_O5low_NEW.txt",
-        "VirgoO5High": "https://dcc.ligo.org/public/0165/T2000012/002/avirgo_O5low_NEW.txt",
-        "KAGRA": "https://dcc.ligo.org/public/0165/T2000012/002/kagra_128Mpc.txt",
-        "KAGRA80": "https://dcc.ligo.org/public/0165/T2000012/002/kagra_80Mpc.txt",
-        "ET": "https://apps.et-gw.eu/tds/?call_file=ET-0000A-18_ETDSensitivityCurveTxtFile.txt",
-        "CE": "",
-    }
-    assert detector in url, f"The detector should be one of {list(url.keys())}"
-    file_path = os.path.join(path, "psds", detector + ".txt")
-    if not os.path.exists(file_path):
-        if not os.path.exists(os.path.join(path, "psds")):
-            os.mkdir(os.path.join(path, "psds"))
-        resp = requests.get(url[detector])
-        with open(file_path, "wb") as f:
-            f.write(resp.content)
-    psd = np.loadtxt(file_path)
-    frequency = aerray(
-        psd[:, 0], u.Hz, "frequency", r"$f$", None, [10, 4e3], True
-    )
-    i10 = np.argmax(frequency >= 10)
-    i4000 = np.argmax(frequency >= 4000)
-    if detector == "ET":
-        asd = aerray(
-            psd[:, 3],
-            (u.Hz ** (-0.5)),
-            detector,
-            detector,
-            None,
-            [psd[i10:i4000, 3].min(), psd[i10:i4000, 3].max()],
-            True,
-        )
-    else:
-        asd = aerray(
-            psd[:, 1],
-            (u.Hz ** (-0.5)),
-            detector,
-            detector,
-            None,
-            [psd[i10:i4000, 1].min(), psd[i10:i4000, 1].max()],
-            True,
-        )
-
-    return aeseries(asd, frequency=frequency)

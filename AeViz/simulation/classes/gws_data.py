@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
+from AeViz.GWs import interferometers
+from AeViz.GWs.interferometers import interferometers_list
 from AeViz.units import aerray, aeseries, u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
 from AeViz.utils.files.file_utils import (
     create_series,
     find_column_changing_line,
-    load_asd,
 )
 from AeViz.utils.physics.GW_utils import (
     GW_neutrinos,
@@ -962,11 +963,65 @@ class GWsData:
                 for h in pols
             ]
 
-    def ASD(self, detector, **kwargs):
+    def ASD(self, detector_name, **kwargs):
         """
         Return the theoretical ASD for the selected detector
         """
-        return load_asd(self.utils_path, detector)
+        detector_name = detector_name.lower()
+        if not detector_name in interferometers_list:
+            raise ValueError(
+                f"Interferometer {detector_name} not available. "
+                f"Must be one among {interferometers_list}"
+            )
+
+        return getattr(interferometers, detector_name).asd()
+
+    def SNR(
+        self,
+        detector: str = "ligo",
+        los: Literal["eq", "pol"] = "eq",
+        comp: Literal["matter", "tot", "nue", "nua", "nux", "nu"] = "matter",
+        distance: aerray = (10 * u.kpc),
+        time_range: list[float | aerray] | None = None,
+        mode: Literal["fft", "energy"] = "fft",
+        snr_evolution: bool = False,
+        **kwargs,
+    ):
+        if comp == "matter":
+            self.strain()
+        else:
+            self.total_strain()
+        if comp == "tot":
+            comp = "total"
+        if comp == "nu":
+            comp = "tot"
+        if not isinstance(distance, aerray):
+            distance = distance * u.kpc
+        gg = self.__gws[comp].copy()
+        if time_range is not None:
+            istart = np.argmax(gg.time >= time_range[0])
+            iend = np.argmax(gg.time >= time_range[1])
+            if iend == 0:
+                iend = len(gg.time)
+            gg = gg[istart:iend]
+        gg.set_distance(distance)
+        kwargs.setdefault("regularise", True)
+        kwargs.setdefault("dt", None)
+        kwargs.setdefault("n", None)
+        kwargs.setdefault("pad", True)
+        kwargs.setdefault("pad_value", 0)
+        kwargs.setdefault("pad_length", (1 * u.s))
+        kwargs.setdefault("apply_window", True)
+        kwargs.setdefault(
+            "window_type", "hann" if comp == "matter" else "tail"
+        )
+        kwargs.setdefault("detrend", comp == "matter")
+        if kwargs["detrend"]:
+            gg.detrend()
+        gg.set_fft_config(**kwargs)
+        return gg.get_SNR(
+            detector=detector, los=los, mode=mode, evolution=snr_evolution
+        )
 
     @smooth
     @sum_tob

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
-
 import numpy as np
 
 from AeViz.GWs import GWstrain
@@ -17,9 +15,6 @@ from AeViz.utils.files.file_utils import (
 from AeViz.utils.files.path_utils import check_existence
 from AeViz.utils.files.string_utils import merge_strings
 from AeViz.utils.math_utils import IDL_derivative
-
-if TYPE_CHECKING:
-    from AeViz.simulation import Simulation
 
 gws_modes_coeff = {
     "2f_torres": {
@@ -399,90 +394,6 @@ def GW_neutrinos(
                 lpl=lpl,
                 lcr=lcr,
             )
-
-
-## ---------------------------------------------------------------------
-## SNR
-## ---------------------------------------------------------------------
-
-
-def compute_SNR(
-    simulation: Simulation,
-    detector: str,
-    comp: Literal["eq", "pol"],
-    distance: aerray = (u.kpc * 10),
-    time_range: list[aerray] | None = None,
-    mode: Literal["fft", "energy"] = "fft",
-    evolution: bool = False,
-    **kwargs,
-) -> float | aeseries:
-    """
-    Computes the SNR at the given distance from a detrended, windowed
-    and padded gw strain.
-
-    Parameters
-    ----------
-    simulation : Simulation
-        simulation object, allows to get the strains and the detectors
-        psd
-    detector : str
-        name of the detector
-    comp : Literal['eq', 'pol']
-        line of sight to consider
-    distance : aerray, optional
-        distance from the source, by default (u.kpc *10)
-    time_range : list[aerray] | None, optional
-        portion of the waveform to consider, by default None
-    mode : Literal['fft', 'energy'], optional
-        type of charactyeristic strain to use, by default 'fft'
-    evolution : bool, optional
-        if the evolution of the SNR has to be returned, by default False
-    **kwargs : specifically to be used for the windowing process or
-               remove padding or detrending
-
-    Returns
-    -------
-    tuple[float | aeseries, str]
-        last value of the SNR or the cumulative integral plus the
-        detector name
-    """
-    ## get the signal
-    if simulation._Simulation__gws is None:
-        simulation.GW_Amplitudes()
-    GW_strain = simulation._Simulation__gws.copy()
-    if time_range is not None:
-        istart = np.argmax(GW_strain.time >= time_range[0])
-        istop = np.argmax(GW_strain.time >= time_range[1])
-        if istop == 0:
-            istop = len(GW_strain.time)
-        GW_strain = GW_strain[istart:istop]
-    GW_strain.set_distance(distance)
-    ## set some default parameters for the kwargs
-    kwargs.setdefault("regularise", True)
-    kwargs.setdefault("dt", None)
-    kwargs.setdefault("n", None)
-    kwargs.setdefault("pad", True)
-    kwargs.setdefault("pad_value", 0)
-    kwargs.setdefault("pad_length", (1 * u.s))
-    kwargs.setdefault("apply_window", True)
-    kwargs.setdefault("window_type", "hann")
-
-    kwargs.setdefault("detrend", True)
-    ## Detrend the  GW strain
-    if kwargs["detrend"]:
-        GW_strain.detrend()
-    ## set up the fft configuration
-    GW_strain.set_fft_config(**kwargs)
-    ## get the detector and load it
-    ASD = simulation.ASD(detector)
-    GW_strain.load_asd(ASD)
-
-    return (
-        GW_strain.get_SNR(
-            detector=ASD.data.name, los=comp, mode=mode, evolution=evolution
-        ),
-        detector,
-    )
 
 
 ## ---------------------------------------------------------------------
