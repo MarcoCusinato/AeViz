@@ -191,7 +191,7 @@ def __compute_3D_spherical_harmonics(
             if dOmega.shape != quantity.shape:
                 power_arr[l, :] += harm**2
             else:
-                power_arr[l, :] += harm**2
+                power_arr[l] += harm**2
             harm_index += 1
     sph_harmonics_dictionary["power_harm"].append(
         np.sqrt(power_arr)[..., None] * quantity.unit
