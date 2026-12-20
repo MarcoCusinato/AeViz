@@ -1,4 +1,3 @@
-import os
 from typing import Literal, get_args
 
 import numpy as np
@@ -44,37 +43,8 @@ av_transformations = Literal[
 ]
 
 
-def get_snewpy_metadata(simulation, los: Literal["avg", "eq", "pol"] = "avg"):
-    ## Create the sn dictionary for SNEWPY and extract the path of the model
-    sim_name = simulation.simulation_name.split("-")
-    progenitor = sim_name[0]
-    eos = sim_name[1]
-    rotrate = sim_name[2]
-    ostuff = ""
-    if sim_name[3] == "orig" or sim_name[3].endswith("B"):
-        bfield = sim_name[3]
-        if len(sim_name) > 4:
-            ostuff = "-" + "-".join(sim_name[4:])
-    else:
-        bfield = "-".join(sim_name[3:5])
-        if len(sim_name) > 5:
-            ostuff = "-" + "-".join(sim_name[5:])
-    snmodel_dict = {
-        "los": los,
-        "Bfield": bfield,
-        "rotation": rotrate,
-        "eos": eos,
-        "suffix": ostuff,
-    }
-    model_path = os.path.join(
-        simulation.storage_path, "snewpy_files", progenitor
-    )
-    return snmodel_dict, model_path
-
-
 def generate_event_rate_series(
-    simulation,
-    los: Literal["avg", "eq", "pol"] = "avg",
+    data: dict,
     distance=(10 * u.kpc),
     dt=(1 * u.ms),
     transformation: av_transformations = "NoTransformation",
@@ -87,7 +57,6 @@ def generate_event_rate_series(
     assert detector in get_args(detectors_list), (
         f"Detector not recognized: choose from {get_args(detectors_list)}"
     )
-    snmodel_dict, model_path = get_snewpy_metadata(simulation, los)
     ## get the detector
     det = getattr(AeViz.utils.snewpy, detector)
     ## Generate a timeseries for the fluence with SNOwGLoBES / SNEWPY
@@ -101,39 +70,34 @@ def generate_event_rate_series(
     dt = u.s * dt
     print("Generating time series ...")
     ts = snowglobes.generate_time_series(
-        model_path,
-        "Aenus_models",
+        ".",
+        "AeViz_model",
         transformation,
         distance,
         None,
         deltat=dt,
-        snmodel_dict=snmodel_dict,
+        snmodel_dict={"data": data},
     )
     print("Simulating detector effects with SNOwGLoBES ...")
     snow_res = snowglobes.simulate(
         None, ts, detector_input=det.det_type, save_file=False
     )
     print("Collating results ...")
-    evs = snowglobes.collate(snow_res, True)
+    evs = snowglobes.collate(snow_res, True, smearing=True, save_file=False)
     apply_monkey_patch()
     # we want the total event rate per single bin
     nbins = (len(evs.keys()) - 1) // 2
     ev_rate = np.zeros(nbins)
     for i in range(nbins):
         ## We just want the smeared events
-        key_name = f"Collated_aenus_model_{i}_{det.det_type}_events_smeared_weighted.dat"
+        key_name = f"Collated_snowglobes_{i}_{det.det_type}_events_smeared_weighted.dat"
         ev_rate[i] = np.sum(evs[key_name]["data"][1:, :])
 
     ## Account for dection mass
     ev_rate *= det.eff_fact * u.dimensionless_unscaled
     ## Find the initial time
-    tm = np.loadtxt(
-        os.path.join(
-            simulation.storage_path,
-            "snewpy_files",
-            f"{simulation.simulation_name}_nue_{los}.txt",
-        )
-    )[0, 0]
+    data["t"][0]
+    tm = data["t"][0]
     time = (dt_bck * np.arange(nbins) + tm) * u.s
     time.set(
         name="time",
@@ -152,8 +116,7 @@ def generate_event_rate_series(
 
 
 def total_events_number(
-    simulation,
-    los: Literal["avg", "eq", "pol"] = "avg",
+    data,
     distance=(10 * u.kpc),
     time_range=[None, None],
     transformation: av_transformations = "NoTransformation",
@@ -166,19 +129,12 @@ def total_events_number(
     assert detector in get_args(detectors_list), (
         f"Detector not recognized: choose from {get_args(detectors_list)}"
     )
-    snmodel_dict, model_path = get_snewpy_metadata(simulation, los)
     ## get the detector
     det = getattr(AeViz.utils.snewpy, detector)
     if isinstance(distance, aerray):
         distance = distance.to(u.kpc).value
     ## Find the time
-    tm = np.loadtxt(
-        os.path.join(
-            simulation.storage_path,
-            "snewpy_files",
-            f"{simulation.simulation_name}_nue_{los}.txt",
-        )
-    )[:, 0]
+    tm = data["t"]
     if time_range[0] is None:
         tstart = tm[0]
     else:
@@ -202,24 +158,24 @@ def total_events_number(
     tend = tend * u.s
     print("Generating fluence ...")
     fluence = snowglobes.generate_fluence(
-        model_path,
-        "Aenus_models",
+        ".",
+        "AeViz_model",
         transformation,
         distance,
         None,
         tstart=tstart,
         tend=tend,
-        snmodel_dict=snmodel_dict,
+        snmodel_dict={"data": data},
     )
     print("Simulating detector effects with SNOwGLoBES ...")
     snow_res = snowglobes.simulate(
         None, fluence, detector_input=det.det_type, save_file=False
     )
     print("Collating results ...")
-    evs = snowglobes.collate(snow_res, True)
+    evs = snowglobes.collate(snow_res, True, smearing=True, save_file=False)
     apply_monkey_patch()
     key_name = (
-        f"Collated_aenus_model_{det.det_type}_events_smeared_weighted.dat"
+        f"Collated_snowglobes_{det.det_type}_events_smeared_weighted.dat"
     )
     print(f"Number of events for {det.name} at {distance} [kpc]")
     total_events = 0

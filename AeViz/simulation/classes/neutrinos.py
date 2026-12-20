@@ -4,6 +4,12 @@ from typing import Literal
 from AeViz.units import u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
 from AeViz.utils.files.file_utils import create_series, load_dataset
+from AeViz.utils.snewpy.detection_rates import (
+    av_transformations,
+    detectors_list,
+    generate_event_rate_series,
+    total_events_number,
+)
 
 
 class NeutrinoData:
@@ -119,3 +125,82 @@ class NeutrinoData:
     ):
         angle = "avg" if self.__dim == 1 else angle
         return load_dataset(self.__path, self.__fname, f"{comp}/E2lab_{angle}")
+
+    @smooth
+    @derive
+    @sum_tob
+    def alpha(
+        self,
+        comp: Literal["nue", "nua", "nux"] = "nue",
+        angle: Literal["eq", "pol", "avg"] = "avg",
+        tob_corrected=True,
+        **kwargs,
+    ):
+        rms_ene = self.neutrino_mean_energies(comp=comp, angle=angle).data
+        lb = rms_ene.label.replace(r"\langle E", r"\alpha").replace(
+            r"\rangle", ""
+        )
+        rms2_ene = self.squared_neutrino_mean_energies(comp=comp, angle=angle)
+
+        tm = rms2_ene.time
+        rms2_ene = rms2_ene.data
+        alp = (2 * rms_ene**2 - rms2_ene) / (rms2_ene - rms_ene**2)
+        alp.set(name=f"alpha_{comp}", label=lb, limits=[0, 1])
+        return create_series(tm, alp)
+
+    @smooth
+    @derive
+    @sum_tob
+    def event_rate(
+        self,
+        angle: Literal["eq", "pol", "avg"] = "avg",
+        distance=(10 * u.kpc),
+        dt=(1 * u.ms),
+        transformation: av_transformations = "NoTransformation",
+        detector: detectors_list = "superk",
+        tob_corrected=True,
+        **kwargs,
+    ):
+        data = {}
+        for nu in ["nue", "nua", "nux"]:
+            lnu = self.equivalent_neutrino_luminosity(
+                comp=nu, angle=angle, lab_frame=True
+            )
+            enu = self.neutrino_mean_energies(comp=nu, angle=angle)
+            alp = self.alpha(comp=nu, angle=angle)
+            if "t" not in data:
+                data["t"] = lnu.time.to(u.s).value
+            data[nu] = {
+                "L": lnu.data.to(u.erg / u.s).value / 1e51,
+                "E": enu.data.to(u.MeV).value,
+                "A": alp.data.to(u.dimensionless_unscaled).value,
+            }
+        return generate_event_rate_series(
+            data, distance, dt, transformation, detector
+        )
+
+    def total_event_number(
+        self,
+        angle: Literal["eq", "pol", "avg"] = "avg",
+        distance=(10 * u.kpc),
+        time_range=[None, None],
+        transformation: av_transformations = "NoTransformation",
+        detector: detectors_list = "superk",
+    ):
+        data = {}
+        for nu in ["nue", "nua", "nux"]:
+            lnu = self.equivalent_neutrino_luminosity(
+                comp=nu, angle=angle, lab_frame=True
+            )
+            enu = self.neutrino_mean_energies(comp=nu, angle=angle)
+            alp = self.alpha(comp=nu, angle=angle)
+            if "t" not in data:
+                data["t"] = lnu.time.to(u.s).value
+            data[nu] = {
+                "L": lnu.data.to(u.erg / u.s).value / 1e51,
+                "E": enu.data.to(u.MeV).value,
+                "A": alp.data.to(u.dimensionless_unscaled).value,
+            }
+        return total_events_number(
+            data, distance, time_range, transformation, detector
+        )
