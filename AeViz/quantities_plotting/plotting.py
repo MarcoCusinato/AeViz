@@ -74,7 +74,7 @@ class Plotting(PlottingUtils, Data):
                 for ax_letter in self.axd:
                     if ax_letter.islower():
                         continue
-                    if any([pdim != 1 for pdim in self.plot_dim[ax_letter]]):
+                    if any(pdim != 1 for pdim in self.plot_dim[ax_letter]):
                         overplot = True
                         break
         if not overplot:
@@ -149,9 +149,8 @@ class Plotting(PlottingUtils, Data):
                     self.update_legend(legend, ax_letter)
             else:
                 self.update_legend(legend, ax_letter)
-        if "return_letter" in kwargs:
-            if kwargs["return_letter"]:
-                return ax_letter
+        if kwargs.get("return_letter"):
+            return ax_letter
 
     def plot1D_2Dradius(self, qt, **kwargs):
         a = kwargs.pop("a", 1.0)
@@ -676,9 +675,8 @@ class Plotting(PlottingUtils, Data):
                 )
             self._PlottingUtils__redo_plot()
         show_figure()
-        if "return_letter" in kwargs:
-            if kwargs["return_letter"]:
-                return plots[1]
+        if kwargs.get("return_letter"):
+            return plots[1]
 
     def plot1DSpectrogram(self, qt, **kwargs):
         """
@@ -750,11 +748,10 @@ class Plotting(PlottingUtils, Data):
         self._PlottingUtils__plot1D(plots[0])
         i_start = 0
         i_end = len(data.time)
-        if "time_range" in kwargs:
-            if len(kwargs["time_range"]) == 2:
-                # cut the signal!!
-                i_start = np.argmax(data.time >= kwargs["time_range"][0])
-                i_end = np.argmax(data.time >= kwargs["time_range"][1])
+        if "time_range" in kwargs and len(kwargs["time_range"]) == 2:
+            # cut the signal!!
+            i_start = np.argmax(data.time >= kwargs["time_range"][0])
+            i_end = np.argmax(data.time >= kwargs["time_range"][1])
 
         kwargs_1D["color"] = "k"
         self._PlottingUtils__update_params(
@@ -1133,7 +1130,7 @@ class Plotting(PlottingUtils, Data):
         globals()["TERMINAL"] = TMN
         ## RENDER MOVIE
         frame = cv2.imread(frame_list[0])
-        height, width, channels = frame.shape
+        height, width, _ = frame.shape
 
         # Define the video codec and create a VideoWriter object
         fourcc = cv2.VideoWriter_fourcc(*"vp80")

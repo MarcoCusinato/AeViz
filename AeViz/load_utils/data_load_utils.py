@@ -101,10 +101,7 @@ class Data:
         self.sim_dim = self.cell.dim
 
     def is_open(self):
-        if self.loaded_data is None:
-            return False
-        else:
-            return True
+        return self.loaded_data is not None
 
     def Close(self):
         if self.is_open():

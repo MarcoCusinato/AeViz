@@ -31,19 +31,13 @@ class PlotCreation:
         """
         Check if the figure has been created
         """
-        if self.fig is None:
-            return False
-        else:
-            return True
+        return self.fig is not None
 
     def axd_is_open(self):
         """
         Check if the axes dictionary has been created
         """
-        if self.axd is None:
-            return False
-        else:
-            return True
+        return self.axd is not None
 
     def change_figsize(self, multiplies=1):
         """
