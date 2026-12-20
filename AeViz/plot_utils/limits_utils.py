@@ -1,10 +1,11 @@
-
 """
 This module contains functions that are used to find and set the limits
 of the plots. This is a utility module.
 
 """
+
 import numpy as np
+
 
 ## GW limits
 def GW_limit(GW_data):
@@ -12,18 +13,20 @@ def GW_limit(GW_data):
     Retursn the limits for the GW data.
     Usually the limits are set to the maximum absolute value of the data,
     however if crashes are to happen, the limits are set to 150.
-    """   
+    """
     lim = np.max(np.abs(GW_data))
     lim *= 1.1
     if lim > 150 or np.isnan(lim):
-            lim = 150
+        lim = 150
     return (-lim, lim)
+
 
 def max_min(data):
     """
     Returns the maximum and minimum of the data.
     """
     return (np.nanmin(data), np.nanmax(data))
+
 
 def set2Dlims(ax, xlim, ylim, number, form_factor, sim_dim, plane):
     """
@@ -53,14 +56,15 @@ def set2Dlims(ax, xlim, ylim, number, form_factor, sim_dim, plane):
             else:
                 set2dlims2Dsim(ax, xlim, ylim, number, form_factor)
         elif sim_dim == 3:
-            if plane == 'xz_phi_avg':
+            if plane == "xz_phi_avg":
                 set2dlims2Dsim(ax, xlim, ylim, number, form_factor)
             else:
                 ## Used for 3D simulations
                 set2Dlims3Dsim(ax, xlim, ylim, number, form_factor)
         else:
             raise ValueError("The simulation dimension is not supported.")
-                
+
+
 def set2dlims2Dsim(ax, xlim, ylim, number, form_factor):
     """
     Set the limits for contourf plots of 2D simulations.
@@ -78,7 +82,7 @@ def set2dlims2Dsim(ax, xlim, ylim, number, form_factor):
         else:
             ylim[0] = -ylim[1]
         xlim.append(ylim[1])
-        
+
     if ylim == None:
         xlim = list(xlim)
         xlim.sort()
@@ -98,9 +102,14 @@ def set2dlims2Dsim(ax, xlim, ylim, number, form_factor):
         ax["C"].set(xlim=(xlim[0], xlim[1]), ylim=(ylim[0], ylim[1]), aspect=1)
     elif number == 4 and form_factor == 2:
         ax["A"].set(xlim=(xlim[1], xlim[0]), ylim=(ylim[0], ylim[1]), aspect=1)
-        ax["B"].set(xlim=(xlim[1], xlim[0]), ylim=(-ylim[1], ylim[0]), aspect=1)
+        ax["B"].set(
+            xlim=(xlim[1], xlim[0]), ylim=(-ylim[1], ylim[0]), aspect=1
+        )
         ax["C"].set(xlim=(xlim[0], xlim[1]), ylim=(ylim[0], ylim[1]), aspect=1)
-        ax["D"].set(xlim=(xlim[0], xlim[1]), ylim=(-ylim[1], ylim[0]), aspect=1)
+        ax["D"].set(
+            xlim=(xlim[0], xlim[1]), ylim=(-ylim[1], ylim[0]), aspect=1
+        )
+
 
 def set2Dlims3Dsim(ax, xlim, ylim, number, form_factor):
     """
@@ -121,7 +130,7 @@ def set2Dlims3Dsim(ax, xlim, ylim, number, form_factor):
         xlim.sort()
         xlim[0] = -xlim[1]
         ylim = xlim
-            
+
     if number == 1 and form_factor == 2:
         ax["A"].set(xlim=(xlim[0], xlim[1]), ylim=(ylim[0], ylim[1]), aspect=1)
     elif number == 2 and form_factor == 2:

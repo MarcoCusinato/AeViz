@@ -1,13 +1,14 @@
-from AeViz.plot_utils.plot_creation import PlotCreation
-from matplotlib import ticker
-import numpy as np
-from matplotlib.colors import LogNorm, SymLogNorm, Normalize
-from AeViz.plot_utils.limits_utils import set2Dlims
-from AeViz.plot_utils.figure_utils import cbar_loaction
-from AeViz.units import aerray
-from AeViz.units import u
-from AeViz.plot_utils.utils import get_1Dhist_data, get_2Dhist_data
 import warnings
+
+import numpy as np
+from matplotlib import ticker
+from matplotlib.colors import LogNorm, Normalize, SymLogNorm
+
+from AeViz.plot_utils.figure_utils import cbar_loaction
+from AeViz.plot_utils.limits_utils import set2Dlims
+from AeViz.plot_utils.plot_creation import PlotCreation
+from AeViz.plot_utils.utils import get_1Dhist_data, get_2Dhist_data
+from AeViz.units import aerray, u
 
 
 class PlottingUtils(PlotCreation):
@@ -26,9 +27,10 @@ class PlottingUtils(PlotCreation):
         self.__reset_params()
         PlotCreation.__init__(self)
 
-    def to(self, unit, plot='A', axis=None):
+    def to(self, unit, plot="A", axis=None):
         """
-        change the units of the selected plot either of the main data or axis.add()
+        change the units of the selected plot either of the main data or
+        axis.add()
         unit: the unit to change to
         plot:the letter of the plot
         axis: the axis to target, if None, would target the main data
@@ -41,14 +43,15 @@ class PlottingUtils(PlotCreation):
                     if type(self.cbar_lv[plot]) == tuple:
                         self.cbar_lv[plot] = list(self.cbar_lv[plot])
                     for lv in range(len(self.cbar_lv[plot])):
-                        self.cbar_lv[plot][lv] = self.cbar_lv[plot][lv] * \
-                            old_units.to(unit)
+                        self.cbar_lv[plot][lv] = self.cbar_lv[plot][
+                            lv
+                        ] * old_units.to(unit)
                 except:
                     pass
         else:
-            if any([a == 2 for a in self.plot_dim[plot]]):
-                axis = 'xy'
-            if axis == 'x':
+            if any(a == 2 for a in self.plot_dim[plot]):
+                axis = "xy"
+            if axis == "x":
                 for i in range(len(self.data[plot])):
                     try:
                         if type(self.grid[plot][i]) == tuple:
@@ -56,13 +59,14 @@ class PlottingUtils(PlotCreation):
                         if (self.grid[plot][i]) == list:
                             old_units = self.grid[plot][i][0].unit
                             self.grid[plot][i][0] = self.grid[plot][i][0].to(
-                                unit)
+                                unit
+                            )
                         else:
                             old_units = self.grid[plot][i].unit
                             self.grid[plot][i] = self.grid[plot][i].to(unit)
                     except:
                         pass
-            elif axis == 'y':
+            elif axis == "y":
                 for i in range(len(self.data[plot])):
                     try:
                         if self.plot_dim[plot][i] == 1:
@@ -73,10 +77,11 @@ class PlottingUtils(PlotCreation):
                                 self.grid[plot][i] = list(self.grid[plot][i])
                             old_units = self.grid[plot][i][1].unit
                             self.grid[plot][i][1] = self.grid[plot][i][1].to(
-                                unit)
+                                unit
+                            )
                     except:
                         pass
-            elif axis in ['xy', 'yx']:
+            elif axis in ["xy", "yx"]:
                 for i in range(len(self.data[plot])):
                     try:
                         if self.plot_dim[plot][i] == 1:
@@ -88,9 +93,11 @@ class PlottingUtils(PlotCreation):
                                 self.grid[plot][i] = list(self.grid[plot][i])
                             old_units = self.grid[plot][i][0].unit
                             self.grid[plot][i][1] = self.grid[plot][i][1].to(
-                                unit)
+                                unit
+                            )
                             self.grid[plot][i][0] = self.grid[plot][i][0].to(
-                                unit)
+                                unit
+                            )
                     except:
                         pass
         self.__redo_plot()
@@ -115,8 +122,15 @@ class PlottingUtils(PlotCreation):
             idx = self.plot_dim[axd_letter].index(2)
             plane = self.plot_dim[axd_letter][idx]
             sdim = self.sim_dimension[axd_letter][idx]
-            set2Dlims(self.axd, xlim, None, self.number, self.form_factor,
-                      sdim, plane)
+            set2Dlims(
+                self.axd,
+                xlim,
+                None,
+                self.number,
+                self.form_factor,
+                sdim,
+                plane,
+            )
             self.__save_lims(axd_letter)
         else:
             self.axd[axd_letter].set_xlim(xlim)
@@ -143,8 +157,15 @@ class PlottingUtils(PlotCreation):
             idx = self.plot_dim[axd_letter].index(2)
             plane = self.plot_dim[axd_letter][idx]
             sdim = self.sim_dimension[axd_letter][idx]
-            set2Dlims(self.axd, None, ylim, self.number, self.form_factor,
-                      sdim, plane)
+            set2Dlims(
+                self.axd,
+                None,
+                ylim,
+                self.number,
+                self.form_factor,
+                sdim,
+                plane,
+            )
             self.__save_lims(axd_letter)
         else:
             self.axd[axd_letter].set_ylim(ylim)
@@ -161,16 +182,22 @@ class PlottingUtils(PlotCreation):
             self.logX[ax_letter] = scale
             return
         self.__save_lims(ax_letter)
-        if scale in ['log', 'symlog'] or scale == True:
+        if scale in ["log", "symlog"] or scale == True:
             if self.xlims[ax_letter][0] < 0:
-                lntresh = 10 ** (np.round(
-                    min(np.log10(-self.xlims[ax_letter][0].value),
-                        np.log10(self.xlims[ax_letter][1].value))) - 6)
-                self.axd[ax_letter].set_xscale('symlog', linthresh=lntresh)
+                lntresh = 10 ** (
+                    np.round(
+                        min(
+                            np.log10(-self.xlims[ax_letter][0].value),
+                            np.log10(self.xlims[ax_letter][1].value),
+                        )
+                    )
+                    - 6
+                )
+                self.axd[ax_letter].set_xscale("symlog", linthresh=lntresh)
             else:
-                self.axd[ax_letter].set_xscale('log')
+                self.axd[ax_letter].set_xscale("log")
         else:
-            self.axd[ax_letter].set_xscale('linear')
+            self.axd[ax_letter].set_xscale("linear")
         self.logX[ax_letter] = self.axd[ax_letter].get_xscale()
 
     def Yscale(self, scale, ax_letter="A"):
@@ -183,16 +210,22 @@ class PlottingUtils(PlotCreation):
             self.logY[ax_letter] = scale
             return
         self.__save_lims(ax_letter)
-        if scale in ['log', 'symlog'] or scale == True:
+        if scale in ["log", "symlog"] or scale == True:
             if self.ylims[ax_letter][0] < 0:
-                lntresh = 10 ** (np.round(
-                    min(np.log10(-self.ylims[ax_letter][0].value),
-                        np.log10(self.ylims[ax_letter][1].value))) - 6)
-                self.axd[ax_letter].set_yscale('symlog', linthresh=lntresh)
+                lntresh = 10 ** (
+                    np.round(
+                        min(
+                            np.log10(-self.ylims[ax_letter][0].value),
+                            np.log10(self.ylims[ax_letter][1].value),
+                        )
+                    )
+                    - 6
+                )
+                self.axd[ax_letter].set_yscale("symlog", linthresh=lntresh)
             else:
-                self.axd[ax_letter].set_yscale('log')
+                self.axd[ax_letter].set_yscale("log")
         else:
-            self.axd[ax_letter].set_yscale('linear')
+            self.axd[ax_letter].set_yscale("linear")
         self.logY[ax_letter] = self.axd[ax_letter].get_yscale()
 
     def CBarscale(self, scale, ax_letter="A"):
@@ -225,7 +258,7 @@ class PlottingUtils(PlotCreation):
         self.cbar_lv[axd_letter] = cbar_levels
         self.__redo_plot()
 
-    def title(self, title, axd_letter='A'):
+    def title(self, title, axd_letter="A"):
         """
         Set the title for the axes corresonding to the axd_letter plot.
         It is then saved in the titles dictionary.
@@ -234,7 +267,7 @@ class PlottingUtils(PlotCreation):
             self.axd[axd_letter].set_title(title)
         self.__save_title(axd_letter)
 
-    def text(self, xt, yt, text, axd_letter='A', kwargs_text={}):
+    def text(self, xt, yt, text, axd_letter="A", kwargs_text={}):
         """
         Write text on the plot corresponding to axd_letter.
         """
@@ -250,13 +283,13 @@ class PlottingUtils(PlotCreation):
         """
         if xlabel is not None:
             unit = self.axd[axd_letter].xaxis.get_units()[1]
-            self.axd[axd_letter].set_xlabel(xlabel + f' [{unit:latex}]')
+            self.axd[axd_letter].set_xlabel(xlabel + f" [{unit:latex}]")
         if ylabel is not None:
             unit = self.axd[axd_letter].yaxis.get_units()[1]
-            self.axd[axd_letter].set_ylabel(ylabel + f' [{unit:latex}]')
+            self.axd[axd_letter].set_ylabel(ylabel + f" [{unit:latex}]")
         self.__save_labels(axd_letter)
 
-    def update_legend(self, legend, axd_letter="A", loc='upper right'):
+    def update_legend(self, legend, axd_letter="A", loc="upper right"):
         """
         Plot the legend of the plot at the corresponding letter. The
         number of legend entries must be the same as the number of
@@ -272,20 +305,27 @@ class PlottingUtils(PlotCreation):
                         legend.append(ll)
                 else:
                     legend.append(old_legend)
-        if legend is None:
-            pass
-        elif len(self.axd[axd_letter].lines) != len(legend):
+        if legend is None or len(self.axd[axd_letter].lines) != len(legend):
             pass
         else:
             self.legend[axd_letter] = legend
             for ll in range(len(self.legend[axd_letter])):
                 self.axd[axd_letter].lines[ll].set_label(
-                    self.legend[axd_letter][ll])
+                    self.legend[axd_letter][ll]
+                )
             self.axd[axd_letter].legend(loc=loc)
 
-    def __update_params(self, file=None, ax_letter=None, plane=None, data=None,
-                        cbar_position=None, dim=None, sim_dim=None,
-                        **kwargs):
+    def __update_params(
+        self,
+        file=None,
+        ax_letter=None,
+        plane=None,
+        data=None,
+        cbar_position=None,
+        dim=None,
+        sim_dim=None,
+        **kwargs,
+    ):
         """
         Most important method of the class. It updates the dictionaries
         containing the plot parameters and data information.
@@ -296,11 +336,26 @@ class PlottingUtils(PlotCreation):
                 grid = (getattr(data, plane[0]), getattr(data, plane[1]))
             else:
                 grid = getattr(data, data.return_axis_names()[0])
-        elif plane in ['xy', 'yx', 'xz', 'zx', 'yz', 'zy',
-                       'xz_phi_avg', 'zx_phi_avg', 'yz_phi_avg', 'zy_phi_avg']:
-            if plane in ['xz_phi_avg', 'zx_phi_avg', 'yz_phi_avg', 'zy_phi_avg']:
-                plane = 'xz_phi_avg'
-            if plane in ['yx', 'zx', 'zy']:
+        elif plane in [
+            "xy",
+            "yx",
+            "xz",
+            "zx",
+            "yz",
+            "zy",
+            "xz_phi_avg",
+            "zx_phi_avg",
+            "yz_phi_avg",
+            "zy_phi_avg",
+        ]:
+            if plane in [
+                "xz_phi_avg",
+                "zx_phi_avg",
+                "yz_phi_avg",
+                "zy_phi_avg",
+            ]:
+                plane = "xz_phi_avg"
+            if plane in ["yx", "zx", "zy"]:
                 plane = plane[::-1]
             plane = plane.upper()
             grid = (getattr(data, plane[0]), getattr(data, plane[1]))
@@ -318,27 +373,25 @@ class PlottingUtils(PlotCreation):
             self.cbar_lv[ax_letter] = data.data.limits
             self.cmap_color[ax_letter] = data.data.cmap
             self.cbar_label[ax_letter] = data.data.label
-            if 'alpha' in kwargs:
-                self.alpha[ax_letter] = [kwargs['alpha']]
+            if "alpha" in kwargs:
+                self.alpha[ax_letter] = [kwargs["alpha"]]
             else:
                 self.alpha[ax_letter] = [1]
-            if 'color' in kwargs or 'c' in kwargs:
-                self.line_color[ax_letter] = [kwargs.get('color',
-                                              kwargs.get('c'))]
+            if "color" in kwargs or "c" in kwargs:
+                self.line_color[ax_letter] = [
+                    kwargs.get("color", kwargs.get("c"))
+                ]
             else:
                 self.line_color[ax_letter] = [None]
-            if 'lw' in kwargs:
-                self.lw[ax_letter] = [kwargs['lw']]
+            if "lw" in kwargs:
+                self.lw[ax_letter] = [kwargs["lw"]]
             else:
                 self.lw[ax_letter] = [None]
-            if 'ls' in kwargs:
-                self.ls[ax_letter] = [kwargs['ls']]
+            if "ls" in kwargs:
+                self.ls[ax_letter] = [kwargs["ls"]]
             else:
                 self.ls[ax_letter] = [None]
-            if 'nbins' in kwargs:
-                self.nbins[ax_letter] = kwargs['nbins']
-            else:
-                self.nbins[ax_letter] = None
+            self.nbins[ax_letter] = kwargs.get("nbins", None)
         else:
             """
             prevent duplicates for the 1D cases
@@ -349,21 +402,22 @@ class PlottingUtils(PlotCreation):
             self.data[ax_letter].append(data.data)
             self.plot_dim[ax_letter].append(dim)
             self.sim_dimension[ax_letter].append(sim_dim)
-            if 'alpha' in kwargs:
-                self.alpha[ax_letter].append(kwargs['alpha'])
+            if "alpha" in kwargs:
+                self.alpha[ax_letter].append(kwargs["alpha"])
             else:
                 self.alpha[ax_letter].append(1)
-            if 'color' in kwargs or 'c' in kwargs:
-                self.line_color[ax_letter].append(kwargs.get('color',
-                                                             kwargs.get('c')))
+            if "color" in kwargs or "c" in kwargs:
+                self.line_color[ax_letter].append(
+                    kwargs.get("color", kwargs.get("c"))
+                )
             else:
                 self.line_color[ax_letter].append(None)
-            if 'lw' in kwargs:
-                self.lw[ax_letter].append(kwargs['lw'])
+            if "lw" in kwargs:
+                self.lw[ax_letter].append(kwargs["lw"])
             else:
                 self.lw[ax_letter].append(None)
-            if 'ls' in kwargs:
-                self.ls[ax_letter].append(kwargs['ls'])
+            if "ls" in kwargs:
+                self.ls[ax_letter].append(kwargs["ls"])
             else:
                 self.ls[ax_letter].append(None)
 
@@ -413,7 +467,8 @@ class PlottingUtils(PlotCreation):
             self.line_color,
             self.lw,
             self.field,
-            self.field_type]
+            self.field_type,
+        ]
         for key in keys:
             if ax_letter_out in key:
                 key[ax_letter_in] = key[ax_letter_out]
@@ -446,7 +501,8 @@ class PlottingUtils(PlotCreation):
             self.line_color,
             self.lw,
             self.field,
-            self.field_type]
+            self.field_type,
+        ]
         for key in keys:
             if ax_letter in key:
                 key.pop(ax_letter)
@@ -495,55 +551,102 @@ class PlottingUtils(PlotCreation):
         if self.cbar_lv[ax_letter][1] is None:
             self.cbar_lv[ax_letter][1] = np.nanmax(self.data[ax_letter])
         if self.cbar_log[ax_letter]:
-            if self.cbar_lv[ax_letter][0] < 0 and \
-                    self.cbar_lv[ax_letter][1] > 0:
-                lntresh = 10 ** (np.round(
-                    min(np.log10(-self.cbar_lv[ax_letter][0]),
-                        np.log10(self.cbar_lv[ax_letter][1]))) - 6)
-                cbar_levels = np.concatenate((
-                    -np.logspace(np.log10(-self.cbar_lv[ax_letter][0]),
-                                 np.log10(lntresh), 45, endpoint=False),
-                    np.linspace(-lntresh, lntresh, 10, endpoint=False),
-                    np.logspace(np.log10(lntresh),
-                                np.log10(self.cbar_lv[ax_letter][1]), 45)))
-                norm = SymLogNorm(lntresh, vmin=self.cbar_lv[ax_letter][0],
-                                  vmax=self.cbar_lv[ax_letter][1])
-            elif self.cbar_lv[ax_letter][0] < 0 and \
-                    self.cbar_lv[ax_letter][1] <= 0:
+            if (
+                self.cbar_lv[ax_letter][0] < 0
+                and self.cbar_lv[ax_letter][1] > 0
+            ):
+                lntresh = 10 ** (
+                    np.round(
+                        min(
+                            np.log10(-self.cbar_lv[ax_letter][0]),
+                            np.log10(self.cbar_lv[ax_letter][1]),
+                        )
+                    )
+                    - 6
+                )
+                cbar_levels = np.concatenate(
+                    (
+                        -np.logspace(
+                            np.log10(-self.cbar_lv[ax_letter][0]),
+                            np.log10(lntresh),
+                            45,
+                            endpoint=False,
+                        ),
+                        np.linspace(-lntresh, lntresh, 10, endpoint=False),
+                        np.logspace(
+                            np.log10(lntresh),
+                            np.log10(self.cbar_lv[ax_letter][1]),
+                            45,
+                        ),
+                    )
+                )
+                norm = SymLogNorm(
+                    lntresh,
+                    vmin=self.cbar_lv[ax_letter][0],
+                    vmax=self.cbar_lv[ax_letter][1],
+                )
+            elif (
+                self.cbar_lv[ax_letter][0] < 0
+                and self.cbar_lv[ax_letter][1] <= 0
+            ):
                 if self.cbar_lv[ax_letter][1] == 0:
-                    self.cbar_lv[ax_letter][1] = -10 ** (
-                        np.log10(-self.cbar_lv[ax_letter][1]) - 10)
+                    self.cbar_lv[ax_letter][1] = -(
+                        10 ** (np.log10(-self.cbar_lv[ax_letter][1]) - 10)
+                    )
                     self.cbar_lv[ax_letter] = tuple(self.cbar_lv[ax_letter])
-                cbar_levels = -np.logspace(np.log10(-self.cbar_lv[ax_letter][0]),
-                                           np.log10(-self.cbar_lv[ax_letter][1]),
-                                           100)
-                norm = SymLogNorm(-self.cbar_lv[ax_letter][1],
-                                  vmin=self.cbar_lv[ax_letter][0],
-                                  vmax=self.cbar_lv[ax_letter][1])
+                cbar_levels = -np.logspace(
+                    np.log10(-self.cbar_lv[ax_letter][0]),
+                    np.log10(-self.cbar_lv[ax_letter][1]),
+                    100,
+                )
+                norm = SymLogNorm(
+                    -self.cbar_lv[ax_letter][1],
+                    vmin=self.cbar_lv[ax_letter][0],
+                    vmax=self.cbar_lv[ax_letter][1],
+                )
             else:
-                cbar_levels = np.logspace(np.log10(self.cbar_lv[ax_letter][0]),
-                                          np.log10(self.cbar_lv[ax_letter][1]),
-                                          100)
-                norm = LogNorm(vmin=self.cbar_lv[ax_letter][0],
-                               vmax=self.cbar_lv[ax_letter][1])
+                cbar_levels = np.logspace(
+                    np.log10(self.cbar_lv[ax_letter][0]),
+                    np.log10(self.cbar_lv[ax_letter][1]),
+                    100,
+                )
+                norm = LogNorm(
+                    vmin=self.cbar_lv[ax_letter][0],
+                    vmax=self.cbar_lv[ax_letter][1],
+                )
 
-            def fmt(x, pos): return '{:.0e}'.format(x)
+            def fmt(x, pos):
+                return f"{x:.0e}"
         else:
-            cbar_levels = np.linspace(self.cbar_lv[ax_letter][0],
-                                      self.cbar_lv[ax_letter][1], 100)
-            norm = Normalize(vmin=self.cbar_lv[ax_letter][0],
-                             vmax=self.cbar_lv[ax_letter][1])
+            cbar_levels = np.linspace(
+                self.cbar_lv[ax_letter][0], self.cbar_lv[ax_letter][1], 100
+            )
+            norm = Normalize(
+                vmin=self.cbar_lv[ax_letter][0],
+                vmax=self.cbar_lv[ax_letter][1],
+            )
             max_lev = max(abs(cbar_levels[0]), abs(cbar_levels[1]))
             if max_lev <= 1:
-                def fmt(x, pos): return '{:.2f}'.format(x)
+
+                def fmt(x, pos):
+                    return f"{x:.2f}"
             elif max_lev <= 20:
-                def fmt(x, pos): return '{:.1f}'.format(x)
+
+                def fmt(x, pos):
+                    return f"{x:.1f}"
             elif max_lev <= 100:
-                def fmt(x, pos): return '{:.0f}'.format(x)
+
+                def fmt(x, pos):
+                    return f"{x:.0f}"
             elif max_lev <= 1000:
-                def fmt(x, pos): return '{:.2e}'.format(x)
+
+                def fmt(x, pos):
+                    return f"{x:.2e}"
             else:
-                def fmt(x, pos): return '{:.1e}'.format(x)
+
+                def fmt(x, pos):
+                    return f"{x:.1e}"
+
         self.cbar_lv[ax_letter] = tuple(self.cbar_lv[ax_letter])
         return norm, fmt, cbar_levels
 
@@ -552,33 +655,41 @@ class PlottingUtils(PlotCreation):
         Fills up the selected axes with a 2D mesh plot.
         """
         # -2 is spectrogram, -3 is HHT spectrogram
-        if (self.plot_dim[ax_letter].count(-2) +
-                self.plot_dim[ax_letter].count(-3)) != 1:
-            raise ValueError('Too many mesh data')
+        if (
+            self.plot_dim[ax_letter].count(-2)
+            + self.plot_dim[ax_letter].count(-3)
+        ) != 1:
+            raise ValueError("Too many mesh data")
         try:
             indx = self.plot_dim[ax_letter].index(-2)
         except:
             indx = self.plot_dim[ax_letter].index(-3)
         norm, fmt, _ = self.__normalize_format_cbar(ax_letter)
-        if 'lmin' in kwargs or self.grid[ax_letter][indx][1].label in [r'$l$',
-                                                                       r'$2l+1$']:
-            sh = 'auto'
+        if "lmin" in kwargs or self.grid[ax_letter][indx][1].label in [
+            r"$l$",
+            r"$2l+1$",
+        ]:
+            sh = "auto"
         else:
-            sh = 'gouraud'
-        pcm = self.axd[ax_letter].pcolormesh(self.grid[ax_letter][indx][0],
-                                             self.grid[ax_letter][indx][1],
-                                             self.data[ax_letter][indx].value,
-                                             norm=norm,
-                                             cmap=self.cmap_color[ax_letter],
-                                             shading=sh)
-        cbar = self.fig.colorbar(pcm, cax=self.axd[ax_letter.lower()],
-                                 format=ticker.FuncFormatter(fmt),
-                                 location=cbar_loaction(
-                                     self.cbar_position[ax_letter]))
+            sh = "gouraud"
+        pcm = self.axd[ax_letter].pcolormesh(
+            self.grid[ax_letter][indx][0],
+            self.grid[ax_letter][indx][1],
+            self.data[ax_letter][indx].value,
+            norm=norm,
+            cmap=self.cmap_color[ax_letter],
+            shading=sh,
+        )
+        cbar = self.fig.colorbar(
+            pcm,
+            cax=self.axd[ax_letter.lower()],
+            format=ticker.FuncFormatter(fmt),
+            location=cbar_loaction(self.cbar_position[ax_letter]),
+        )
         if self.data[ax_letter][indx].unit == u.dimensionless_unscaled:
-            ulab = ''
+            ulab = ""
         else:
-            ulab = f' [{self.data[ax_letter][indx].unit:latex}]'
+            ulab = f" [{self.data[ax_letter][indx].unit:latex}]"
         cbar.set_label(self.cbar_label[ax_letter])
         self.set_labels(ax_letter + ulab)
 
@@ -588,22 +699,26 @@ class PlottingUtils(PlotCreation):
         magnetic field.
         """
         for i in range(len(self.field_type[ax_letter])):
-            if self.field_type[ax_letter][i] == 'v':
+            if self.field_type[ax_letter][i] == "v":
                 skip = (slice(None, None, 5), slice(None, None, 5))
-                self.axd[ax_letter].quiver(self.grid[ax_letter][grid_number][0][skip],
-                                           self.grid[ax_letter][grid_number][1][skip],
-                                           self.field[ax_letter][i][0][skip].value,
-                                           self.field[ax_letter][i][1][skip].value,
-                                           linewidths=0.01,
-                                           color='black',
-                                           angles='xy'
-                                           )
-            elif self.field_type[ax_letter][i] == 'B':
-                self.axd[ax_letter].contour(self.grid[ax_letter][grid_number][0],
-                                            self.grid[ax_letter][grid_number][1],
-                                            self.field[ax_letter][i], 45,
-                                            colors='black',
-                                            linewidths=0.2)
+                self.axd[ax_letter].quiver(
+                    self.grid[ax_letter][grid_number][0][skip],
+                    self.grid[ax_letter][grid_number][1][skip],
+                    self.field[ax_letter][i][0][skip].value,
+                    self.field[ax_letter][i][1][skip].value,
+                    linewidths=0.01,
+                    color="black",
+                    angles="xy",
+                )
+            elif self.field_type[ax_letter][i] == "B":
+                self.axd[ax_letter].contour(
+                    self.grid[ax_letter][grid_number][0],
+                    self.grid[ax_letter][grid_number][1],
+                    self.field[ax_letter][i],
+                    45,
+                    colors="black",
+                    linewidths=0.2,
+                )
 
     def __plot2D(self, ax_letter):
         """
@@ -611,46 +726,60 @@ class PlottingUtils(PlotCreation):
         """
         # Check whether we have more than one 2D data per plot
         # 2 is slice -1 is profile
-        if (self.plot_dim[ax_letter].count(2) +
-                self.plot_dim[ax_letter].count(-1)) != 1:
-            raise ValueError('Too many 2D data')
+        if (
+            self.plot_dim[ax_letter].count(2)
+            + self.plot_dim[ax_letter].count(-1)
+        ) != 1:
+            raise ValueError("Too many 2D data")
         norm, fmt, cbar_levels = self.__normalize_format_cbar(ax_letter)
         # Find what to plot
         try:
             indx = self.plot_dim[ax_letter].index(2)
         except:
             indx = self.plot_dim[ax_letter].index(-1)
-        pcm = self.axd[ax_letter].contourf(self.grid[ax_letter][indx][0],
-                                           self.grid[ax_letter][indx][1],
-                                           self.data[ax_letter][indx].value,
-                                           norm=norm,
-                                           levels=cbar_levels,
-                                           antialiased=True,
-                                           cmap=self.cmap_color[ax_letter],
-                                           extend='both')
+        pcm = self.axd[ax_letter].contourf(
+            self.grid[ax_letter][indx][0],
+            self.grid[ax_letter][indx][1],
+            self.data[ax_letter][indx].value,
+            norm=norm,
+            levels=cbar_levels,
+            antialiased=True,
+            cmap=self.cmap_color[ax_letter],
+            extend="both",
+        )
 
-        cbar = self.fig.colorbar(pcm, cax=self.axd[ax_letter.lower()],
-                                 format=ticker.FuncFormatter(fmt),
-                                 location=cbar_loaction(
-            self.cbar_position[ax_letter]))
+        cbar = self.fig.colorbar(
+            pcm,
+            cax=self.axd[ax_letter.lower()],
+            format=ticker.FuncFormatter(fmt),
+            location=cbar_loaction(self.cbar_position[ax_letter]),
+        )
         if self.data[ax_letter][indx].unit == u.dimensionless_unscaled:
-            ulab = ''
+            ulab = ""
         else:
-            ulab = f' [{self.data[ax_letter][indx].unit:latex}]'
+            ulab = f" [{self.data[ax_letter][indx].unit:latex}]"
         cbar.set_label(self.cbar_label[ax_letter] + ulab)
         # Moved the label to avoid overlapping with the cbar
-        if self.cbar_position[ax_letter] in ['L', 'R'] and self.plot_dim == 2:
+        if self.cbar_position[ax_letter] in ["L", "R"] and self.plot_dim == 2:
             self.axd[ax_letter].yaxis.labelpad = -10
         # Hides every other tick label to avoid overlapping
-        if self.cbar_position[ax_letter] in ['T', 'B']:
+        if self.cbar_position[ax_letter] in ["T", "B"]:
             for lb in cbar.ax.xaxis.get_ticklabels()[::2]:
                 lb.set_visible(False)
         if self.axd[ax_letter].xaxis.get_units() is None:
-            self.axd[ax_letter].xaxis.set_units((self.grid[ax_letter][indx][0].label,
-                                                self.grid[ax_letter][indx][0].unit))
+            self.axd[ax_letter].xaxis.set_units(
+                (
+                    self.grid[ax_letter][indx][0].label,
+                    self.grid[ax_letter][indx][0].unit,
+                )
+            )
         if self.axd[ax_letter].yaxis.get_units() is None:
-            self.axd[ax_letter].yaxis.set_units((self.grid[ax_letter][indx][1].label,
-                                                self.grid[ax_letter][indx][1].unit))
+            self.axd[ax_letter].yaxis.set_units(
+                (
+                    self.grid[ax_letter][indx][1].label,
+                    self.grid[ax_letter][indx][1].unit,
+                )
+            )
         self.set_labels(ax_letter)
 
     def __plot1D(self, ax_letter, redo=False):
@@ -664,75 +793,90 @@ class PlottingUtils(PlotCreation):
             for indx in range(len(self.plot_dim[ax_letter])):
                 if self.plot_dim[ax_letter][indx] not in [1, -4]:
                     continue
-                kw = {'alpha': self.alpha[ax_letter][indx]}
+                kw = {"alpha": self.alpha[ax_letter][indx]}
                 if self.lw[ax_letter][indx] is not None:
-                    kw['lw'] = self.lw[ax_letter][indx]
+                    kw["lw"] = self.lw[ax_letter][indx]
                 if self.line_color[ax_letter][indx] is not None:
-                    kw['color'] = self.line_color[ax_letter][indx]
+                    kw["color"] = self.line_color[ax_letter][indx]
                 if self.ls[ax_letter][indx] is not None:
-                    kw['ls'] = self.ls[ax_letter][indx]
+                    kw["ls"] = self.ls[ax_letter][indx]
                 if type(self.data[ax_letter][indx]) == list:
                     ## Check if the line is already plotted
                     for i in range(self.data[ax_letter][indx]):
                         to_plot = True
                         for ln in lines:
-                            if ln[0].shape == self.grid[ax_letter][indx].shape:
-                                if np.all(ln[0] == self.grid[ax_letter][indx]) and \
-                                    np.all(ln[1] == self.data[ax_letter][indx][i]):
-                                        to_plot = False
-                                        break
+                            if (
+                                ln[0].shape == self.grid[ax_letter][indx].shape
+                                and np.all(ln[0] == self.grid[ax_letter][indx])
+                                and np.all(
+                                    ln[1] == self.data[ax_letter][indx][i]
+                                )
+                            ):
+                                to_plot = False
+                                break
                         if to_plot:
-                            self.axd[ax_letter].plot(self.grid[ax_letter][indx],
-                                                self.data[ax_letter][indx][i],
-                                                **kw)
+                            self.axd[ax_letter].plot(
+                                self.grid[ax_letter][indx],
+                                self.data[ax_letter][indx][i],
+                                **kw,
+                            )
                 else:
                     ## Check if the line is already plotted
                     to_plot = True
                     for ln in lines:
-                        if ln[0].shape == self.grid[ax_letter][indx].shape:
-                            if np.all(ln[0] == self.grid[ax_letter][indx]) and \
-                                np.all(ln[1] == self.data[ax_letter][indx]):
-                                    to_plot = False
-                                    break
+                        if (
+                            ln[0].shape == self.grid[ax_letter][indx].shape
+                            and np.all(ln[0] == self.grid[ax_letter][indx])
+                            and np.all(ln[1] == self.data[ax_letter][indx])
+                        ):
+                            to_plot = False
+                            break
                     if to_plot:
-                        self.axd[ax_letter].plot(self.grid[ax_letter][indx],
-                                                self.data[ax_letter][indx],
-                                                **kw)
+                        self.axd[ax_letter].plot(
+                            self.grid[ax_letter][indx],
+                            self.data[ax_letter][indx],
+                            **kw,
+                        )
         else:
             for indx in range(len(self.plot_dim[ax_letter])):
                 if self.plot_dim[ax_letter][indx] not in [1, -4]:
                     continue
-                kw = {'alpha': self.alpha[ax_letter][indx]}
+                kw = {"alpha": self.alpha[ax_letter][indx]}
                 if self.lw[ax_letter][indx] is not None:
-                    kw['lw'] = self.lw[ax_letter][indx]
+                    kw["lw"] = self.lw[ax_letter][indx]
                 if self.line_color[ax_letter][indx] is not None:
-                    kw['color'] = self.line_color[ax_letter][indx]
+                    kw["color"] = self.line_color[ax_letter][indx]
                 if self.ls[ax_letter][indx] is not None:
-                    kw['ls'] = self.ls[ax_letter][indx]
+                    kw["ls"] = self.ls[ax_letter][indx]
                 if type(self.data[ax_letter][indx]) == list:
                     for data in self.data[ax_letter][indx]:
-                        self.axd[ax_letter].plot(self.grid[ax_letter][indx],
-                                                 data, **kw)
+                        self.axd[ax_letter].plot(
+                            self.grid[ax_letter][indx], data, **kw
+                        )
                 else:
-                    self.axd[ax_letter].plot(self.grid[ax_letter][indx],
-                                             self.data[ax_letter][indx],
-                                             **kw)
+                    self.axd[ax_letter].plot(
+                        self.grid[ax_letter][indx],
+                        self.data[ax_letter][indx],
+                        **kw,
+                    )
         self.set_labels(ax_letter)
 
     def __plot1DBars(self, ax_letter):
         if self.plot_dim[ax_letter].count(-5) != 1:
             raise ValueError("Too many histograms!!")
         indx = self.plot_dim[ax_letter].index(-5)
-        xlim = self.xlims[ax_letter] if ax_letter in self.xlims else None
-        xlog = self.logX[ax_letter] if ax_letter in self.logX else None
-        xdata, ydata, bin_widths = get_1Dhist_data(xlim,
-                                                   self.nbins[ax_letter],
-                                                   xlog,
-                                                   self.grid[ax_letter][indx],
-                                                   self.data[ax_letter][indx])
-        kw = {'alpha': self.alpha[ax_letter][indx]}
+        xlim = self.xlims.get(ax_letter, None)
+        xlog = self.logX.get(ax_letter, None)
+        xdata, ydata, bin_widths = get_1Dhist_data(
+            xlim,
+            self.nbins[ax_letter],
+            xlog,
+            self.grid[ax_letter][indx],
+            self.data[ax_letter][indx],
+        )
+        kw = {"alpha": self.alpha[ax_letter][indx]}
         if self.line_color[ax_letter][indx] is not None:
-            kw['color'] = self.line_color[ax_letter][indx]
+            kw["color"] = self.line_color[ax_letter][indx]
         self.axd[ax_letter].bar(xdata, ydata, width=bin_widths, **kw)
         self.set_labels(ax_letter)
 
@@ -743,34 +887,40 @@ class PlottingUtils(PlotCreation):
         if self.plot_dim[ax_letter].count(-52) != 1:
             raise ValueError("Too many histograms!!")
         indx = self.plot_dim[ax_letter].index(-52)
-        xlim = self.xlims[ax_letter] if ax_letter in self.xlims else None
-        ylim = self.ylims[ax_letter] if ax_letter in self.ylims else None
-        ylog = self.logY[ax_letter] if ax_letter in self.logY else None
-        xlog = self.logX[ax_letter] if ax_letter in self.logX else None
-        xbinned, ybinned, bins = get_2Dhist_data(xlim, ylim, self.nbins[ax_letter],
-                                                 xlog,
-                                                 ylog,
-                                                 self.grid[ax_letter][indx][0],
-                                                 self.grid[ax_letter][indx][1],
-                                                 self.data[ax_letter][indx])
+        xlim = self.xlims.get(ax_letter, None)
+        ylim = self.ylims.get(ax_letter, None)
+        ylog = self.logY.get(ax_letter, None)
+        xlog = self.logX.get(ax_letter, None)
+        xbinned, ybinned, bins = get_2Dhist_data(
+            xlim,
+            ylim,
+            self.nbins[ax_letter],
+            xlog,
+            ylog,
+            self.grid[ax_letter][indx][0],
+            self.grid[ax_letter][indx][1],
+            self.data[ax_letter][indx],
+        )
         norm, fmt, _ = self.__normalize_format_cbar(ax_letter)
-        pcm = self.axd[ax_letter].pcolormesh(xbinned,
-                                             ybinned,
-                                             bins.value,
-                                             norm=norm,
-                                             cmap=self.cmap_color[ax_letter],
-                                             shading='auto',
-                                             )
-        cbar = self.fig.colorbar(pcm, cax=self.axd[ax_letter.lower()],
-                                 format=ticker.FuncFormatter(fmt),
-                                 location=cbar_loaction(
-                                     self.cbar_position[ax_letter]),
-                                 extend='both'
-                                 )
+        pcm = self.axd[ax_letter].pcolormesh(
+            xbinned,
+            ybinned,
+            bins.value,
+            norm=norm,
+            cmap=self.cmap_color[ax_letter],
+            shading="auto",
+        )
+        cbar = self.fig.colorbar(
+            pcm,
+            cax=self.axd[ax_letter.lower()],
+            format=ticker.FuncFormatter(fmt),
+            location=cbar_loaction(self.cbar_position[ax_letter]),
+            extend="both",
+        )
         if bins.unit == u.dimensionless_unscaled:
-            ulab = ''
+            ulab = ""
         else:
-            ulab = f' [{bins.unit:latex}]'
+            ulab = f" [{bins.unit:latex}]"
         cbar.set_label(self.cbar_label[ax_letter] + ulab)
         self.set_labels(ax_letter)
 
@@ -779,34 +929,44 @@ class PlottingUtils(PlotCreation):
         We replot everything in the figure. What is done depends on the
         type of plot we are dealing with.
         """
-        if any([ax.name == 'hammer' for ax in self.axd.values()]):
+        if any(ax.name == "hammer" for ax in self.axd.values()):
             self._PlotCreation__close_figure()
-            self._PlotCreation__setup_axd(self.number, self.form_factor,
-                                          prj='hammer')
+            self._PlotCreation__setup_axd(
+                self.number, self.form_factor, prj="hammer"
+            )
         else:
             self._PlotCreation__close_figure()
             self._PlotCreation__setup_axd(self.number, self.form_factor)
         for ax_letter in self.axd:
-            if ax_letter not in self.plot_dim.keys():
+            if ax_letter not in self.plot_dim:
                 continue
             if self.data[ax_letter] is None:
                 continue
             dm = self.plot_dim[ax_letter]
-            all_1D = all([d == 1 for d in dm])
+            all_1D = all(d == 1 for d in dm)
             if 2 in dm:
                 self.__plot2D(ax_letter)
                 for indx in range(len(dm)):
                     if dm[indx] == 2:
                         sdim = self.sim_dimension[ax_letter][indx]
                         grid = self.grid[ax_letter][indx][0]
-                        if np.isclose((np.abs(grid.max())).value,
-                                      (np.abs(grid.min())).value):
+                        if np.isclose(
+                            (np.abs(grid.max())).value,
+                            (np.abs(grid.min())).value,
+                        ):
                             plane = "xy"
                         else:
                             plane = "xz"
                         break
-                set2Dlims(self.axd, self.xlims[ax_letter], None, self.number,
-                          self.form_factor, sdim, plane)
+                set2Dlims(
+                    self.axd,
+                    self.xlims[ax_letter],
+                    None,
+                    self.number,
+                    self.form_factor,
+                    sdim,
+                    plane,
+                )
             elif -1 in dm:
                 self.__plot2D(ax_letter)
                 self.xlim(self.xlims[ax_letter], ax_letter)
@@ -818,19 +978,19 @@ class PlottingUtils(PlotCreation):
                 self.ylim(self.ylims[ax_letter], ax_letter)
                 self.Xscale(self.logX[ax_letter], ax_letter)
                 self.Yscale(self.logY[ax_letter], ax_letter)
-            elif (-4 in dm):
+            elif -4 in dm:
                 self.__plot1D(ax_letter, redo=True)
                 self.ylim(self.ylims[ax_letter], ax_letter)
                 self.xlim(self.xlims[ax_letter], ax_letter)
                 self.Xscale(self.logX[ax_letter], ax_letter)
                 self.Yscale(self.logY[ax_letter], ax_letter)
-            elif (-5 in dm):
+            elif -5 in dm:
                 self.__plot1DBars(ax_letter)
                 self.ylim(self.ylims[ax_letter], ax_letter)
                 self.xlim(self.xlims[ax_letter], ax_letter)
                 self.Xscale(self.logX[ax_letter], ax_letter)
                 self.Yscale(self.logY[ax_letter], ax_letter)
-            elif (-52 in dm):
+            elif -52 in dm:
                 self.__plot2DHist(ax_letter)
                 self.ylim(self.ylims[ax_letter], ax_letter)
                 self.xlim(self.xlims[ax_letter], ax_letter)
@@ -854,14 +1014,17 @@ class PlottingUtils(PlotCreation):
                 if isinstance(self.texts[ax_letter], list):
                     # Loop on the texts
                     for i in range(len(self.texts[ax_letter])):
-                        if 'transform' in self.texts[ax_letter][i][3]:
-                            self.texts[ax_letter][i][3]['transform'] = \
+                        if "transform" in self.texts[ax_letter][i][3]:
+                            self.texts[ax_letter][i][3]["transform"] = (
                                 self.axd[ax_letter].transAxes
-                        self.text(self.texts[ax_letter][i][0],
-                                  self.texts[ax_letter][i][1],
-                                  self.texts[ax_letter][i][2],
-                                  axd_letter=ax_letter,
-                                  kwargs_text=self.texts[ax_letter][i][3])
+                            )
+                        self.text(
+                            self.texts[ax_letter][i][0],
+                            self.texts[ax_letter][i][1],
+                            self.texts[ax_letter][i][2],
+                            axd_letter=ax_letter,
+                            kwargs_text=self.texts[ax_letter][i][3],
+                        )
                 else:
                     pass
             # self.labels(self.xlabels[ax_letter], self.ylabels[ax_letter],
@@ -951,7 +1114,7 @@ class PlottingUtils(PlotCreation):
         """
         Save the custom texts
         """
-        t = ((xt, yt, text, kwargs))
+        t = (xt, yt, text, kwargs)
         if ax_letter in self.texts:
             if not t in self.texts[ax_letter]:
                 self.texts[ax_letter].append(t)
@@ -966,7 +1129,7 @@ class PlottingUtils(PlotCreation):
                     if un[1] == u.dimensionless_unscaled:
                         lab = un[0]
                     else:
-                        lab = un[0] + f' [{un[1]:latex}]'
+                        lab = un[0] + f" [{un[1]:latex}]"
                     self.axd[letter].set_xlabel(lab)
                 except:
                     pass
@@ -975,7 +1138,7 @@ class PlottingUtils(PlotCreation):
                     if un[1] == u.dimensionless_unscaled:
                         lab = un[0]
                     else:
-                        lab = un[0] + f' [{un[1]:latex}]'
+                        lab = un[0] + f" [{un[1]:latex}]"
                     self.axd[letter].set_ylabel(lab)
                 except:
                     pass
@@ -985,7 +1148,7 @@ class PlottingUtils(PlotCreation):
                 if un[1] == u.dimensionless_unscaled:
                     lab = un[0]
                 else:
-                    lab = un[0] + f' [{un[1]:latex}]'
+                    lab = un[0] + f" [{un[1]:latex}]"
                 self.axd[ax_letter].set_xlabel(lab)
             except:
                 pass
@@ -994,7 +1157,7 @@ class PlottingUtils(PlotCreation):
                 if un[1] == u.dimensionless_unscaled:
                     lab = un[0]
                 else:
-                    lab = un[0] + f' [{un[1]:latex}]'
+                    lab = un[0] + f" [{un[1]:latex}]"
                 self.axd[ax_letter].set_ylabel(lab)
             except:
                 pass

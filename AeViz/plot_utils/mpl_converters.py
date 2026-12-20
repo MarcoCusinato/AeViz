@@ -1,20 +1,22 @@
-from AeViz.units import aerray, aeseries, u
 import numpy as np
-from  matplotlib import ticker, units
+from matplotlib import ticker, units
+
+from AeViz.units import aerray, u
 from AeViz.utils.files.string_utils import merge_strings
 
+
 def rad_fn(x, pos=None):
-        n = int((x / np.pi) * 2.0 + 0.25)
-        if n == 0:
-            return "0"
-        elif n == 1:
-            return r"$\pi$/2"
-        elif n == 2:
-            return r"$\pi$"
-        elif n % 2 == 0:
-            return f"{n // 2}" + r"$\pi$"
-        else:
-            return f"{n}" + r"$\pi$/2"
+    n = int((x / np.pi) * 2.0 + 0.25)
+    if n == 0:
+        return "0"
+    elif n == 1:
+        return r"$\pi$/2"
+    elif n == 2:
+        return r"$\pi$"
+    elif n % 2 == 0:
+        return f"{n // 2}" + r"$\pi$"
+    else:
+        return f"{n}" + r"$\pi$/2"
 
 
 class MplaerrayConverter(units.ConversionInterface):
@@ -30,14 +32,19 @@ class MplaerrayConverter(units.ConversionInterface):
             if isinstance(value, aerray):
                 return value.to(un).value
             elif isinstance(value, list) and isinstance(value[0], aerray):
-                return np.array([v.to(un).value if isinstance(v, aerray) 
-                                else v for v in value])
+                return np.array(
+                    [
+                        v.to(un).value if isinstance(v, aerray) else v
+                        for v in value
+                    ]
+                )
         else:
             if isinstance(value, aerray):
                 return value.value
             elif isinstance(value, list) and isinstance(value[0], aerray):
-                return np.array([v.value if isinstance(v, aerray) 
-                                else v for v in value])
+                return np.array(
+                    [v.value if isinstance(v, aerray) else v for v in value]
+                )
         return value
 
     @staticmethod
@@ -55,7 +62,7 @@ class MplaerrayConverter(units.ConversionInterface):
         if un == u.dimensionless_unscaled:
             labl = qtlabel
         else:
-            labl = merge_strings(qtlabel, f' [{un:latex}]')
+            labl = merge_strings(qtlabel, f" [{un:latex}]")
         if un == u.radian:
             return units.AxisInfo(
                 majloc=ticker.MultipleLocator(base=np.pi / 2),
@@ -71,7 +78,7 @@ class MplaerrayConverter(units.ConversionInterface):
         return units.AxisInfo(
             label=labl,
             majloc=ticker.AutoLocator(),
-            majfmt=ticker.ScalarFormatter()
+            majfmt=ticker.ScalarFormatter(),
         )
 
     @staticmethod
