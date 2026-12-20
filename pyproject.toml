@@ -49,7 +49,6 @@ docstring-code-format = true
 
 [tool.setuptools]
 script-files = [
-                "bin/create_GREAT_profiles",
                 "bin/create_snewpy_data",
                 "bin/delete_Aenus_postprocessing",
                 "bin/get_notrino_coefficients",
@@ -64,6 +63,7 @@ aeviz_set_checkpoints = "AeViz.cli.set_checkpoints:main"
 aeviz_set_postprocessing_path = "AeViz.cli.set_save_path:main"
 aeviz_add_aeviz_simulation = "AeViz.cli.add_aenus_simulation:main"
 aeviz_create_imfs = "AeViz.cli.create_EEMD:main"
+aeviz_create_great_profiles = "AeViz.cli.create_great_profiles:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

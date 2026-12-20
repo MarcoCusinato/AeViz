@@ -708,6 +708,8 @@ class aerray(np.ndarray):
             return aerray._stack(*args, **kwargs)
         elif func == np.moveaxis:
             return aerray._moveaxis(*args, **kwargs)
+        elif func == np.transpose:
+            return aerray._transpose(*args, **kwargs)
         elif func in [
             np.argmax,
             np.nanargmax,
@@ -793,6 +795,19 @@ class aerray(np.ndarray):
         moved_axis = np.moveaxis(array.value, source, destination)
         return aerray(
             moved_axis,
+            array.unit,
+            array.name,
+            array.label,
+            array.cmap,
+            array.limits,
+            array.log,
+        )
+
+    @staticmethod
+    def _transpose(array, axis=None):
+        assert isinstance(array, aerray), "Works only with aerray"
+        return aerray(
+            np.transpose(array.value, axis),
             array.unit,
             array.name,
             array.label,

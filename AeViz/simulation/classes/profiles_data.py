@@ -3,6 +3,7 @@ from typing import Literal
 
 import numpy as np
 
+from AeViz.units import u
 from AeViz.units.constants import constants as c
 from AeViz.utils.decorators.grid import create_profile_series, profile_grid
 from AeViz.utils.decorators.simulation import derive, sum_tob
@@ -460,7 +461,7 @@ class ProfilesData:
     @derive
     @sum_tob
     @create_profile_series
-    def temperature(self, **kwargs):
+    def temperature(self, tob_corrected=True, **kwargs):
         return load_dataset(
             self.__path, self.__fname, "/temperature_profile", False
         )
@@ -492,3 +493,26 @@ class ProfilesData:
         return load_dataset(
             self.__path, self.__fname, f"/vorticity_{comp}_profile", False
         )
+
+    @profile_grid
+    @derive
+    @sum_tob
+    @create_profile_series
+    def Gamma1(
+        self,
+        tob_corrected=True,
+        **kwargs,
+    ):
+        gm = (
+            self.soundspeed().data ** 2
+            * self.density().data
+            / self.gas_pressure().data
+        ).to(u.dimensionless_unscaled)
+        gm.set(
+            name="Gamma1",
+            label=r"$\Gamma^1$",
+            cmap="cividis",
+            limits=[0.1, 100],
+            log=True,
+        )
+        return gm
