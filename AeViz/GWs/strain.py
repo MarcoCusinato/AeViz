@@ -227,6 +227,8 @@ class GWstrain:
         self.asds = {}
         self.SNR_ene = {}
         self.SNR_fft = {}
+        ## compute the minimum frequency
+        self.fmin = 1 / (self.time[-1] - self.time[0])
 
     def __getitem__(self, indices) -> GWstrain:
         """
@@ -392,6 +394,8 @@ class GWstrain:
             new.set(name=h.name, label=h.label, limits=h.limits, cmap=h.cmap)
             setattr(self, hh, new)
         new_t = (t.value[0] + dt * np.arange(len(t) + n)) * t.unit
+        f_tail = 3 / (n * dt * t.unit)
+        self.fmin = max(self.fmin, f_tail)
         new_t.set(name=t.name, label=t.label, limits=t.limits)
         self.time_ref = new_t
 
@@ -1282,6 +1286,19 @@ class GWstrain:
         SNR = getattr(self, f"SNR_{mode}")[detector][los]
         if evolution:
             return aeseries(SNR, frequency=self.frequency)
+        if not self.is_detrended:
+            ## subtract the SNR due to the tail smooth descent to 0
+            if self.fmin >= self.frequency[-1]:
+                raise ValueError(
+                    "Minimum frequency above maximum frequency of the signal."
+                )
+            i = np.argmax(self.frequency >= self.fmin)
+            low = SNR[i - 1].value if i > 0 else 0.0
+            print(
+                f"Removed SNR below {self.fmin.to(u.Hz):.2f} [Hz], "
+                "due to signal lenght."
+            )
+            return np.sqrt(SNR[-1].value ** 2 - low**2)
         return SNR[-1].value
 
     def compute_modes(self) -> None:

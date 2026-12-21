@@ -49,10 +49,8 @@ docstring-code-format = true
 
 [tool.setuptools]
 script-files = [
-                "bin/create_snewpy_data",
                 "bin/delete_Aenus_postprocessing",
                 "bin/get_notrino_coefficients",
-                "bin/infer_detection_distance",
                 "bin/run_comparison",
                 ]
 include-package-data = true
@@ -64,6 +62,7 @@ aeviz_set_postprocessing_path = "AeViz.cli.set_save_path:main"
 aeviz_add_aeviz_simulation = "AeViz.cli.add_aenus_simulation:main"
 aeviz_create_imfs = "AeViz.cli.create_EEMD:main"
 aeviz_create_great_profiles = "AeViz.cli.create_great_profiles:main"
+aeviz_infer_detection_distance = "AeViz.cli.infer_detection_distance:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

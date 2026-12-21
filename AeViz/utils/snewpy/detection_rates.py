@@ -118,7 +118,7 @@ def generate_event_rate_series(
 def total_events_number(
     data,
     distance=(10 * u.kpc),
-    time_range=[None, None],
+    time_range=None,
     transformation: av_transformations = "NoTransformation",
     detector: detectors_list = "superk",
 ):
@@ -126,6 +126,7 @@ def total_events_number(
         "Transformation not recognized: choose from"
         f" {get_args(av_transformations)}"
     )
+    detector = detector.lower()
     assert detector in get_args(detectors_list), (
         f"Detector not recognized: choose from {get_args(detectors_list)}"
     )
@@ -135,22 +136,17 @@ def total_events_number(
         distance = distance.to(u.kpc).value
     ## Find the time
     tm = data["t"]
-    if time_range[0] is None:
+    if time_range is None:
         tstart = tm[0]
+        tend = tm[-1]
     else:
         if isinstance(time_range[0], aerray):
             tstart = time_range[0].to(u.s).value
-        else:
-            tstart = time_range[0]
-        tstart = max(tstart, tm[0])
-
-    if time_range[1] is None:
-        tend = tm[-1]
-    else:
-        if isinstance(time_range[1], aerray):
             tend = time_range[1].to(u.s).value
         else:
+            tstart = time_range[0]
             tend = time_range[1]
+        tstart = max(tstart, tm[0])
         tend = min(tend, tm[-1])
 
     remove_monkey_patch()
@@ -186,4 +182,4 @@ def total_events_number(
         total_events += n_events
         print(f"{channel:10}: {n_events:.3f} events")
     print(f"Total events: {total_events}")
-    return total_events, det
+    return total_events
