@@ -7,7 +7,7 @@ from AeViz.units import aerray, u
 from AeViz.utils.decorators.grid import get_grid
 from AeViz.utils.decorators.simulation import finite_differences, smooth
 from AeViz.utils.files.string_utils import merge_strings
-from AeViz.utils.math_utils import IDL_derivative, function_average
+from AeViz.utils.math_utils import IDL_derivative
 
 
 class InstabilitiesMethods(SimulationCore):
@@ -75,15 +75,12 @@ class InstabilitiesMethods(SimulationCore):
         in `https://doi.org/10.3847/1538-4357/ac4507`:
         v_conv = <vr-vr_ave>_omega
         """
-        dOmega = self.cell.dOmega(self.ghost)
         rho = self.rho(file_name)
         vr = self.radial_velocity(file_name)
-        vrave = function_average(
-            vr * rho, self.dim, "Omega", dOmega
-        ) / function_average(rho, self.dim, "Omega", dOmega)
-        vconv = np.sqrt(
-            function_average((vr - vrave) ** 2, self.dim, "Omega", dOmega)
+        vrave = self.grid.omega_average(vr * rho) / self.grid.omega_average(
+            rho
         )
+        vconv = np.sqrt(self.grid.omega_average((vr - vrave) ** 2))
         vconv.set(
             name="vconv",
             label=r"$v_\mathrm{conv}$",
@@ -102,27 +99,23 @@ class InstabilitiesMethods(SimulationCore):
         in `https://doi.org/10.3847/1538-4357/ac4507`:
         v_conv = <(v-v_ave)²>^0.5_omega
         """
-        dOmega = self.cell.dOmega(self.ghost)
         rho = self.rho(file_name)
-        rho_ave = function_average(rho, self.dim, "Omega", dOmega)
+        rho_ave = self.grid.omega_average(rho)
         vr, vtheta, vphi = (
             self.radial_velocity(file_name),
             self.theta_velocity(file_name),
             self.phi_velocity(file_name),
         )
         vrave, vthetaave, vphiave = (
-            function_average(vr * rho, self.dim, "Omega", dOmega) / rho_ave,
+            self.grid.omega_average(vr * rho) / rho_ave,
             aerray(0, unit=u.cm / u.s),
-            function_average(vphi * rho, self.dim, "Omega", dOmega) / rho_ave,
+            self.grid.omega_average(vphi * rho) / rho_ave,
         )
         vturb = (
-            function_average(
+            self.grid.omega_average(
                 (vr - vrave) ** 2
                 + (vtheta - vthetaave) ** 2
-                + (vphi - vphiave) ** 2,
-                self.dim,
-                "Omega",
-                dOmega,
+                + (vphi - vphiave) ** 2
             )
             ** 0.5
         )
@@ -144,7 +137,7 @@ class InstabilitiesMethods(SimulationCore):
         in `https://doi.org/10.3847/1538-4357/ac4507`:
         F_conv = <(0.5 rho v_turb² + e + P)v_conv>_omega
         """
-        flux = function_average(
+        flux = self.grid.omega_average(
             (
                 0.5
                 * self.rho(file_name)
@@ -152,10 +145,7 @@ class InstabilitiesMethods(SimulationCore):
                 + self.internal_energy(file_name)
                 + self.gas_pressure(file_name)
             )
-            * self.convective_velocity(file_name),
-            self.dim,
-            "Omega",
-            self.cell.dOmega(self.ghost),
+            * self.convective_velocity(file_name)
         )
         flux.set(
             name="Fconv",
