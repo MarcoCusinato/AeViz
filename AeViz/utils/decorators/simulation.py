@@ -1,14 +1,15 @@
 import inspect
 import warnings
+from functools import wraps
 
+import numpy as np
 from scipy.ndimage import uniform_filter
 
+from AeViz.units import aerray, aeseries
 from AeViz.units.aerray import apply_monkey_patch, remove_monkey_patch
 from AeViz.utils.decorators.grid import _get_plane_avgs
 from AeViz.utils.files.string_utils import merge_strings
 from AeViz.utils.math_utils import IDL_derivative
-
-from . import aerray, aeseries, np, wraps
 
 try:
     from astropy.convolution import (
