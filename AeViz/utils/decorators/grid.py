@@ -1,10 +1,12 @@
 import warnings
+from functools import wraps
+
+import numpy as np
 
 from AeViz.grid.grid import grid
+from AeViz.units import aerray, aeseries, u
 from AeViz.utils.files.string_utils import split_number_and_unit
 from AeViz.utils.math_utils import function_average
-
-from . import aerray, aeseries, np, u, wraps
 
 ## PROFILE GRID
 
@@ -276,16 +278,16 @@ def _get_plane_avgs(sim, data, plane):
 
 def _get_indices(sim, data, plane):
     plane = tuple([list(pl) if type(pl) == range else pl for pl in plane])
-    assert all(
-        [pl is None or type(pl) in [list, int, float] for pl in plane]
-    ), "Indices must either be int, None, list, float or range."
+    assert all(pl is None or type(pl) in [list, int, float] for pl in plane), (
+        "Indices must either be int, None, list, float or range."
+    )
     radius = sim.cell.radius(sim.ghost)
     theta = sim.cell.theta(sim.ghost)
     phi = sim.cell.phi(sim.ghost)
     if sim.dim == 1:
         if len(plane) > 1:
             warnings.warn("Too many indices, considering only the first.")
-            plane = tuple(list(plane[0]))
+            plane = tuple(plane[0])
         if plane is None:
             return aeseries(data, radius=radius)
         elif type(plane) == list:
@@ -295,7 +297,7 @@ def _get_indices(sim, data, plane):
     elif sim.dim == 2:
         if len(plane) > 2:
             warnings.warn("Too many indices, considering only the first two.")
-            plane = tuple(list(plane[:2]))
+            plane = tuple(plane[:2])
         if plane[0] is None and plane[1] is None:
             return [
                 aeseries(data[i, :], radius=radius)
@@ -318,7 +320,7 @@ def _get_indices(sim, data, plane):
             warnings.warn(
                 "Too many indices, considering only the first three."
             )
-            plane = tuple(list(plane[:3]))
+            plane = tuple(plane[:3])
         if isinstance(plane[0], (aerray, float, str)) or (
             len(plane) == 1 and isinstance(plane[0], int)
         ):
