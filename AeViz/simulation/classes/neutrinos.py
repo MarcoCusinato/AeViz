@@ -183,7 +183,7 @@ class NeutrinoData:
         self,
         angle: Literal["eq", "pol", "avg"] = "avg",
         distance=(10 * u.kpc),
-        time_range=[None, None],
+        time_range=None,
         transformation: av_transformations = "NoTransformation",
         detector: detectors_list = "superk",
     ):
