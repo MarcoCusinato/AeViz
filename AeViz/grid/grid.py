@@ -32,6 +32,20 @@ class grid:
         self.radius = radius
         self.theta = theta
         self.phi = phi
+        self.__plot_radius = (
+            np.linspace(0, self.radius[-1], len(self.radius), endpoint=True)
+            * self.radius.unit
+        )
+        self.__plot_theta = (
+            np.linspace(0, np.pi, len(self.theta), endpoint=True) * u.radian
+            if self.dim > 1
+            else np.linspace(0, np.pi, 64, endpoint=True) * u.radian
+        )
+        self.__plot_phi = (
+            np.linspace(0, 2 * np.pi, len(self.phi), endpoint=True) * u.radian
+            if self.dim > 2
+            else np.linspace(0, 2 * np.pi, 64, endpoint=True) * u.radian
+        )
         self.__cart_grid = None
         self.__cell = None
         self.__ghost = None
@@ -73,14 +87,12 @@ class grid:
         if self.__cart_grid is not None:
             return self.__cart_grid
         if self.dim == 1:
-            self.__cart_grid = self.__1D_cartesian_grid(self.radius).value
+            self.__cart_grid = self.__1D_cartesian_grid().value
         elif self.dim == 2:
-            X, Y = self.__2D_cartesian_grid(self.radius, self.theta, "xz")
+            X, Y = self.__2D_cartesian_grid()
             self.__cart_grid = np.array([X.value, Y.value])
         else:
-            X, Y, Z = self.__3D_cartesian_grid(
-                self.radius, self.theta, self.phi
-            )
+            X, Y, Z = self.__3D_cartesian_grid()
             self.__cart_grid = np.array([X.value, Y.value, Z.value])
         return self.__cart_grid
 
@@ -104,33 +116,26 @@ class grid:
             )
         return self.__3D_spherical_to_cartesian(r, th, ph, add_front, add_back)
 
-    def cartesian_grid_2D(self, plane, theta_points=None):
+    def plot_cartesian_grid(self, plane):
         """
-        Returns a 2D cartesian grid.
+        Returns a 2D cartesian grid for plotting.
         """
         if self.dim == 1:
-            return self.__2D_cartesian_grid_1D(
-                self.radius, theta_points, plane
-            )
+            return self.__2D_cartesian_plot_grid_1D(plane)
         elif self.dim == 2:
-            return self.__2D_cartesian_grid(
-                self.radius, self.theta, plane, theta_points
-            )
+            return self.__2D_cartesian_plot_grid_2D(plane)
         else:
-            return self.__2D_cartesian_grid_from_3D(
-                self.radius, self.theta, self.phi, plane
-            )
+            return self.__2D_cartesian_plot_grid_3D(plane)
 
-    def map_1D_to_2D(self, quantity, theta_points):
+    def map_1D_to_2D(self, quantity):
         """
         Maps a 1D quantity to a 2D grid.
         """
-        assert theta_points is not None, "Theta angle MUST not be None."
         if self.dim == 1:
-            return np.tile(quantity, (theta_points, 1))
+            return np.tile(quantity, (len(self.__plot_theta), 1))
         elif self.dim == 2:
             quantity = quantity[quantity.shape[0] // 2, :]
-            return np.tile(quantity, (theta_points, 1))
+            return np.tile(quantity, (len(self.__plot_phi), 1))
         else:
             raise TypeError(
                 "Your simulation is 3D, you are not supposed to \
@@ -492,85 +497,121 @@ class grid:
             proj = proj.value
         return proj
 
-    def __1D_cartesian_grid(self, radius):
-        return radius
+    def __1D_cartesian_grid(self):
+        return self.radius
 
-    def __2D_cartesian_grid_1D(self, radius, theta_points, plane="xz"):
-        assert theta_points is not None, "Theta angle MUST not be None."
-        if plane in ["xy", "yx"]:
-            theta = np.linspace(0, 2 * np.pi, theta_points, endpoint=True)
-        else:
-            theta = np.linspace(0, np.pi, theta_points, endpoint=True)
-        X = radius[None, :] * np.sin(theta)[:, None]
-        Y = radius[None, :] * np.cos(theta)[:, None]
+    def __2D_cartesian_plot_grid_1D(self, plane="xz"):
+        X = (
+            self.__plot_radius[None, :] * np.sin(self.__plot_phi)[:, None]
+            if plane in ["xy", "yx"]
+            else self.__plot_radius[None, :]
+            * np.sin(self.__plot_theta)[:, None]
+        )
+        Y = (
+            self.__plot_radius[None, :] * np.cos(self.__plot_phi)[:, None]
+            if plane in ["xy", "yx"]
+            else self.__plot_radius[None, :]
+            * np.cos(self.__plot_theta)[:, None]
+        )
         X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
         Y.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
         return X, Y
 
-    def __2D_cartesian_grid(self, radius, theta, plane, phi_points=None):
-        if plane in ["xy", "yx"]:
-            assert phi_points is not None, "Phi angle MUST NOT be None."
-            theta = np.linspace(0, 2 * np.pi, phi_points, endpoint=True)
-        X = radius[None, :] * np.sin(theta)[:, None]
-        Y = radius[None, :] * np.cos(theta)[:, None]
-        if plane in ["xy", "yx"]:
-            X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
-            Y.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
-        else:
-            X.set(name="X", label=r"$X$", log=False, limits=[0, 1.5e7])
-            Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
+    def __2D_cartesian_plot_grid_2D(self, plane):
+        X = (
+            self.__plot_radius[None, :] * np.sin(self.__plot_phi)[:, None]
+            if plane in ["xy", "yx"]
+            else self.__plot_radius[None, :]
+            * np.sin(self.__plot_theta)[:, None]
+        )
+        Y = (
+            self.__plot_radius[None, :] * np.cos(self.__plot_phi)[:, None]
+            if plane in ["xy", "yx"]
+            else self.__plot_radius[None, :]
+            * np.cos(self.__plot_theta)[:, None]
+        )
+        X.set(
+            name="X",
+            label=r"$X$",
+            log=False,
+            limits=[-1.5e7, 1.5e7] if plane in ["xy", "yx"] else [0, 1.5e7],
+        )
+        Y.set(
+            name="Y" if plane in ["xy", "yx"] else "Z",
+            label=r"$Y$" if plane in ["xy", "yx"] else r"$Z$",
+            log=False,
+            limits=[-1.5e7, 1.5e7],
+        )
         return X, Y
 
-    def __2D_cartesian_grid_from_3D(self, radius, theta, phi, plane):
+    def __2D_cartesian_plot_grid_3D(self, plane):
         if plane in ["xy", "yx"]:
             X = (
-                radius[None, :]
-                * np.sin(theta[len(theta) // 2])
-                * np.cos(phi)[:, None]
+                self.__plot_radius[None, :]
+                * np.sin(self.__theta_plot[len(self.__theta_plot) // 2])
+                * np.cos(self.__plot_phi)[:, None]
             )
             Y = (
-                radius[None, :]
-                * np.sin(theta[len(theta) // 2])
-                * np.sin(phi)[:, None]
+                self.__plot_radius[None, :]
+                * np.sin(self.__theta_plot[len(self.__theta_plot) // 2])
+                * np.sin(self.__plot_phi)[:, None]
             )
             X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
             Y.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
         elif plane in ["xz", "zx"]:
-            theta = np.concatenate([theta, theta + (np.pi * u.radian)])
-            X = radius[None, :] * np.sin(theta)[:, None]
-            Y = radius[None, :] * np.cos(theta)[:, None]
+            theta = np.concatenate(
+                [self.__theta_plot, self.__theta_plot + (np.pi * u.radian)]
+            )
+            X = self.__plot_radius[None, :] * np.sin(theta)[:, None]
+            Y = self.__plot_radius[None, :] * np.cos(theta)[:, None]
             X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
             Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
         elif plane in ["yz", "zy"]:
-            theta = np.concatenate([theta, theta + (np.pi * u.radian)])
-            X = radius[None, :] * np.sin(theta)[:, None]
-            Y = radius[None, :] * np.cos(theta)[:, None]
+            theta = np.concatenate(
+                [self.__theta_plot, self.__theta_plot + (np.pi * u.radian)]
+            )
+            X = self.__plot_radius[None, :] * np.sin(theta)[:, None]
+            Y = self.__plot_radius[None, :] * np.cos(theta)[:, None]
             X.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
             Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
         elif plane in ["xz_phi_avg", "zx_phi_avg", "yz_phi_avg", "zy_phi_avg"]:
-            X = radius[None, :] * np.sin(theta)[:, None]
-            Y = radius[None, :] * np.cos(theta)[:, None]
+            X = (
+                self.__plot_radius[None, :]
+                * np.sin(self.__theta_plot)[:, None]
+            )
+            Y = (
+                self.__plot_radius[None, :]
+                * np.cos(self.__theta_plot)[:, None]
+            )
             X.set(name="X", label=r"$X$", log=False, limits=[0, 1.5e7])
             Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
         else:
             raise TypeError(f"Plane {plane} not available.")
         return X, Y
 
-    def __3D_cartesian_grid(self, radius, theta, phi):
+    def __2D_cartesian_grid(self):
+        X = self.radius[None, :] * np.sin(self.theta)[:, None]
+        Y = self.radius[None, :] * np.cos(self.theta)[:, None]
+
+        X.set(name="X", label=r"$X$", log=False, limits=[0, 1.5e7])
+        Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
+        return X, Y
+
+    def __3D_cartesian_grid(self):
         X = (
-            radius[None, None, :]
-            * np.sin(theta)[None, :, None]
-            * np.cos(phi)[:, None, None]
+            self.radius[None, None, :]
+            * np.sin(self.theta)[None, :, None]
+            * np.cos(self.phi)[:, None, None]
         )
         Y = (
-            radius[None, None, :]
-            * np.sin(theta)[None, :, None]
-            * np.sin(phi)[:, None, None]
+            self.radius[None, None, :]
+            * np.sin(self.theta)[None, :, None]
+            * np.sin(self.phi)[:, None, None]
         )
         Z = (
-            radius[None, None, :]
-            * np.cos(theta)[None, :, None]
-            * np.ones(phi.shape)[:, None, None]
+            self.radius[None, None, :]
+            * np.cos(self.theta)[None, :, None]
+            * np.ones(self.phi.shape)[:, None, None]
         )
         X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
         Y.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
