@@ -1,8 +1,11 @@
 import os
 from typing import Literal
 
+import numpy as np
+
+from AeViz.units import u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
-from AeViz.utils.files.file_utils import load_dataset
+from AeViz.utils.files.file_utils import create_series, load_dataset
 
 
 class GainData:
@@ -132,6 +135,31 @@ class GainData:
             f"/global/eg{('_' + matter)[:-4][:4]}",
             True,
         )
+
+    @smooth
+    @derive
+    @sum_tob
+    def T_W(
+        self,
+        matter: Literal["all", "unbound"] = "all",
+        tob_corrected=True,
+        **kwargs,
+    ):
+        eg = self.gravitational_energy(matter=matter).data
+        er = self.kinetick_energy(comp="rotational", matter=matter)
+        time = er.time
+        er = er.data
+        tw = (er / np.abs(eg)).to(u.dimensionless_unscaled)
+        tw.set(
+            name="rotational_gravitational_ratio_gain",
+            label=r"$T/|W|_{\rm gain}$"
+            if matter == "all"
+            else r"$T/|W|_{\rm gain, unb}$",
+            log=False,
+            cmpa=None,
+            limits=[0, 0.2],
+        )
+        return create_series(time, tw)
 
     @smooth
     @derive

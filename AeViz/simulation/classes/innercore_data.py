@@ -2,6 +2,7 @@ import os
 from typing import Literal
 
 import numpy as np
+from Aeviz.units import u
 
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
 from AeViz.utils.files.file_utils import create_series, load_dataset
@@ -197,6 +198,24 @@ class InnerCoreData:
     @sum_tob
     def gravitational_energy(self, tob_corrected=True, **kwargs):
         return load_dataset(self.__path, self.__fname, "/global/eg", True)
+
+    @smooth
+    @derive
+    @sum_tob
+    def T_W(self, tob_corrected=True, **kwargs):
+        eg = self.gravitational_energy().data
+        er = self.kinetick_energy(comp="rotational")
+        time = er.time
+        er = er.data
+        tw = (er / np.abs(eg)).to(u.dimensionless_unscaled)
+        tw.set(
+            name="rotational_gravitational_ratio_innercore",
+            label=r"$T/|W|_{\rm inn}$",
+            log=False,
+            cmpa=None,
+            limits=[0, 0.2],
+        )
+        return create_series(time, tw)
 
     @smooth
     @derive

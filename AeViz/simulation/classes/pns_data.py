@@ -205,6 +205,24 @@ class PNSData:
     @smooth
     @derive
     @sum_tob
+    def T_W(self, tob_corrected=True, **kwargs):
+        eg = self.gravitational_energy().data
+        er = self.kinetick_energy(comp="rotational")
+        time = er.time
+        er = er.data
+        tw = (er / np.abs(eg)).to(u.dimensionless_unscaled)
+        tw.set(
+            name="rotational_gravitational_ratio_PNS",
+            label=r"$T/|W|_{\rm PNS}$",
+            log=False,
+            cmpa=None,
+            limits=[0, 0.2],
+        )
+        return create_series(time, tw)
+
+    @smooth
+    @derive
+    @sum_tob
     def angular_momentum(
         self,
         comp: Literal["x", "y", "z", "tot"] = "tot",
