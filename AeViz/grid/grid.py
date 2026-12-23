@@ -34,7 +34,9 @@ class grid:
         self.theta = theta
         self.phi = phi
         self.plot_radius = (
-            np.linspace(0, self.radius[-1], len(self.radius), endpoint=True)
+            np.linspace(
+                0, self.radius.value[-1], len(self.radius), endpoint=True
+            )
             * self.radius.unit
         )
         self.plot_theta = (

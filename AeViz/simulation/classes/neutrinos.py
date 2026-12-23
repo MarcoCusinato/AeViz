@@ -41,16 +41,17 @@ class NeutrinoData:
     @sum_tob
     def radius(
         self,
+        comp: Literal["nue", "nua", "nux"],
         rad: Literal["avg", "max", "min", "full"] = "avg",
         tob_corrected=True,
         **kwargs,
     ):
         if rad in ["avg", "min", "max"]:
             return load_dataset(
-                self.__path, self.__fname, f"/global/r{rad}", True
+                self.__path, self.__fname, f"/{comp}/{rad}", True
             )
         elif rad == "full":
-            return load_dataset(self.__path, self.__fname, "/local/r", True)
+            return load_dataset(self.__path, self.__fname, "/{comp}/r", True)
         raise ValueError("Component not available")
 
     @smooth
