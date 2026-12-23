@@ -1,13 +1,31 @@
 import warnings
 from functools import wraps
+from itertools import product
 
 import numpy as np
 
-from AeViz.grid.grid import grid
 from AeViz.units import aerray, aeseries, u
 from AeViz.utils.files.string_utils import split_number_and_unit
 from AeViz.utils.math_utils import function_average
 
+__PROFILES = {
+    "radius",
+    "r",
+    "theta",
+    "th",
+    "phi",
+    "ph",
+}
+__CUTS = {"xy", "yx", "xz", "zx", "yz", "zy"}
+__PHI_AVGS = {
+    "xz_phi_avg",
+    "zx_phi_avg",
+    "yz_phi_avg",
+    "zy_phi_avg",
+}
+__MASS = {"mass", "m"}
+
+__ANG_MOM = {"pns", "shock", "pnscore", "gain", "innercore"}
 ## PROFILE GRID
 
 
@@ -43,120 +61,86 @@ def profile_grid(func):
 
 
 def get_grid(func):
+    """
+    Decorator that slices or averages the output of `func` according to the
+    `plane` keyword argument.
+
+    The first positional argument of `func` must be the simulation object.
+    `func` may return one array or a list/tuple of arrays.
+
+    plane can be
+    - None (or not given): the data are returned unchanged;
+    - "r", "theta", "phi": profile along that direction;
+    - "xy", "xz", "yz": cut through a Cartesian plane;
+    - "xz_phi_avg", "yz_phi_avg": phi average shown on that plane;
+    - "mass": angular average as a function of enclosed mass;
+    - a float, quantity or string such as "100 km" (3D only): map on the
+      sphere at that radius;
+    - a tuple (i_r, i_theta, i_phi): selection by indices, see _get_indices.
+    """
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         data = func(*args, **kwargs)
-        if "plane" not in kwargs:
+        plane = kwargs.get("plane")
+        if plane is None:
             return data
-        if type(kwargs["plane"]) == str:
-            kwargs["plane"] = kwargs["plane"].casefold()
-        if type(data) == tuple:
-            data = list(data)
-        if type(data) != list:
-            data = [data]
-        outdata = []
-        if (
-            type(kwargs["plane"]) == aerray
-            or isinstance(kwargs["plane"], (int, float))
-            or (
-                type(kwargs["plane"]) == str
-                and kwargs["plane"]
-                not in [
-                    "radius",
-                    "r",
-                    "theta",
-                    "th",
-                    "phi",
-                    "ph",
-                    "mass",
-                    "m",
-                    "xy",
-                    "yx",
-                    "xz",
-                    "zx",
-                    "zy",
-                    "yz",
-                    "xz_phi_avg",
-                    "zx_phi_avg",
-                    "yz_phi_avg",
-                    "zy_phi_avg",
-                ]
-            )
-        ) and args[0].dim == 3:
-            kwargs["plane"] = (kwargs["plane"], None, None)
-        if kwargs["plane"] in ["radius", "r", "theta", "th", "phi", "ph"]:
-            for dd in data:
-                outdata.append(_get_plane_avgs(args[0], dd, kwargs["plane"]))
-        elif type(kwargs["plane"]) == tuple and len(kwargs["plane"]) <= 3:
-            for dd in data:
-                outdata.append(_get_indices(args[0], dd, kwargs["plane"]))
-        elif kwargs["plane"] in ["xy", "yx", "xz", "zx", "zy", "yz"]:
-            gr = grid(
-                args[0].dim,
-                args[0].cell.radius(args[0].ghost),
-                args[0].cell.theta(args[0].ghost),
-                args[0].cell.phi(args[0].ghost),
-            )
-            X, Y = gr.cartesian_grid_2D(kwargs["plane"], 64)
-            index_theta, index_phi = _get_plane_indices(
-                args[0], kwargs["plane"]
-            )
-            for dd in data:
-                outdata.append(
-                    aeseries(
-                        _plane_cut(
-                            args[0].dim, dd, gr, index_theta, index_phi
-                        ),
-                        **{X.name: X, Y.name: Y},
-                    )
-                )
-        elif kwargs["plane"] in ["mass", "m"]:
-            gmass = args[0].mass_grid(args[1])
-            for dd in data:
-                outdata.append(
-                    aeseries(
-                        function_average(
-                            dd,
-                            args[0].dim,
-                            "Omega",
-                            args[0].cell.dOmega(args[0].ghost),
-                        ),
-                        mass=gmass,
-                    )
-                )
-        elif kwargs["plane"] in [
-            "xz_phi_avg",
-            "zx_phi_avg",
-            "yz_phi_avg",
-            "zy_phi_avg",
-        ]:
-            gr = grid(
-                args[0].dim,
-                args[0].cell.radius(args[0].ghost),
-                args[0].cell.theta(args[0].ghost),
-                args[0].cell.phi(args[0].ghost),
-            )
-            X, Y = gr.cartesian_grid_2D(kwargs["plane"], 64)
-            for dd in data:
-                outdata.append(
-                    aeseries(
-                        function_average(
-                            dd,
-                            args[0].dim,
-                            "only_phi",
-                            args[0].cell.dphi(args[0].ghost)[:, None, None],
-                        ),
-                        **{X.name: X, Y.name: Y},
-                    )
-                )
-        else:
-            raise TypeError(f"plane type {kwargs['plane']} not recognized")
-        if len(outdata) == 1:
-            return outdata[0]
-        else:
-            return outdata
+        items = data if isinstance(data, (list, tuple)) else [data]
+        out = [_reproject(args[0], d, plane, args) for d in items]
+        return out[0] if len(out) == 1 else out
 
     return wrapper
+
+
+def _reproject(sim, data, plane, args):
+    """Return a single field `data` sliced or averaged on `plane`."""
+    key = plane.casefold() if isinstance(plane, str) else None
+
+    if key in __PROFILES:
+        return _get_plane_avgs(sim, data, key)
+
+    if key in __CUTS:
+        X, Y = sim.plot_cartesian_grid(key)
+        i_theta, i_phi = _get_plane_indices(sim, key)
+        return aeseries(
+            _plane_cut(sim.dim, data, sim.grid, i_theta, i_phi),
+            **{X.name: X, Y.name: Y},
+        )
+
+    if key in __PHI_AVGS:
+        X, Y = sim.plot_cartesian_grid(key)
+        dphi = sim.cell.dphi(sim.ghost)[:, None, None]
+        return aeseries(
+            function_average(data, sim.dim, "only_phi", dphi),
+            **{X.name: X, Y.name: Y},
+        )
+
+    if key in __MASS:
+        # args[1] is the second positional argument of the decorated method
+        mass = sim.mass_grid(args[1])
+        return aeseries(sim.grid.omega_average(data), mass=mass)
+
+    if sim.dim == 3 and key in __ANG_MOM:
+        key = key.replace("pns", "PNS")
+        aa = getattr(sim, key).angular_momentum
+        at = aa(comp="tot")
+        plane = tuple(float((aa(comp=c) / at).value) for c in ("x", "y", "z"))
+
+    if (
+        sim.dim == 3
+        and isinstance(plane, tuple)
+        and len(plane) == 3
+        and all(isinstance(p, float) for p in plane)
+    ):
+        return sim.grid.project_on_plane(data, plane)
+
+    # In 3D a lone number, quantity or string is a radius
+    if sim.dim == 3 and isinstance(plane, (str, float, aerray)):
+        plane = (plane, None, None)
+    if isinstance(plane, tuple):
+        return _get_indices(sim, data, plane)
+
+    raise TypeError(f"plane {plane!r} not recognized")
 
 
 def _get_plane_indices(sim, plane):
@@ -169,37 +153,22 @@ def _get_plane_indices(sim, plane):
     if type(sim).__name__ == "AeViz":
         sim = sim.loaded_data
     if sim.dim == 1:
-        index_phi = None
-        index_theta = None
-    elif sim.dim == 2:
-        if plane.casefold() in ["xy", "yx"]:
-            index_theta = len(sim.cell.theta(sim.ghost)) // 2
-        else:
-            index_theta = None
-        index_phi = None
-    elif plane.casefold() in ["xy", "yx"]:
-        index_phi = None
-        index_theta = len(sim.cell.theta(sim.ghost)) // 2
-    elif plane.casefold() in ["xz", "zx"]:
-        index_phi = len(sim.cell.phi(sim.ghost)) // 2
-        index_theta = None
-    elif plane.casefold() in ["yz", "zy"]:
-        index_theta = None
-        index_phi = (
-            (
-                len(sim.cell.phi(sim.ghost))
-                - (2 * sim.ghost.ghost - sim.ghost.p_l - sim.ghost.p_r)
-            )
-            // 4
-            + sim.ghost.ghost
-            - sim.ghost.p_l
-        )
-    return index_theta, index_phi
+        return None, None
+    if plane in ("xy", "yx"):
+        ## take the index at the equator
+        return len(sim.grid.theta) // 2, None
+    if sim.dim == 2:
+        return None, None
+    if plane in ("xz", "zx"):
+        return None, len(sim.grid.phi) // 2
+    if plane.casefold() in ["yz", "zy"]:
+        return None, (len(sim.grid.phi)) // 4
+    raise ValueError(f"Plane {plane} not recognised.")
 
 
 def _plane_cut(dim, data, gr, indextheta=None, indexphi=None):
     if dim == 1:
-        return gr.map_1D_to_2D(data, 64)
+        return gr.map_1D_to_2D(data)
     elif dim == 2:
         if indexphi == None and indextheta == None:
             return data
@@ -224,189 +193,112 @@ def _plane_cut(dim, data, gr, indextheta=None, indexphi=None):
 
 def _get_plane_avgs(sim, data, plane):
     if plane in ["radius", "r"]:
-        radius = sim.cell.radius(sim.ghost)
-        if sim.dim == 1 or data.shape == radius.shape:
-            return aeseries(data, radius=radius)
+        if sim.dim == 1 or data.shape == sim.grid.radius.shape:
+            return aeseries(data, radius=sim.grid.radius.copy())
         else:
             return aeseries(
-                function_average(
-                    data, sim.dim, "Omega", sim.cell.dOmega(sim.ghost)
-                ),
-                radius=radius,
+                sim.grid_omega_average(data),
+                radius=sim.grid.radius.copy(),
             )
     elif plane in ["theta", "th"]:
-        theta = sim.cell.theta(sim.ghost)
         if sim.dim == 1:
             raise TypeError("1D simulations do not have a theta plane.")
-        elif sim.dim == 2:
+        else:
             return aeseries(
-                function_average(
-                    data,
-                    sim.dim,
-                    "theta",
-                    sim.cell.dphi(sim.ghost) * sim.cell.dr(sim.ghost)[None, :],
-                ),
-                theta=theta,
-            )
-        elif sim.dim == 3:
-            return aeseries(
-                function_average(
-                    data,
-                    sim.dim,
-                    "theta",
-                    sim.cell.dphi(sim.ghost)[:, None, None]
-                    * sim.cell.dr(sim.ghost)[None, None, :],
-                ),
-                theta=theta,
+                sim.grid.theta_profile(data),
+                theta=sim.grid.theta.copy(),
             )
     elif plane in ["phi", "ph"]:
         if sim.dim < 3:
             raise TypeError("1 and 2D simulations do not have phi dimension.")
         else:
-            phi = sim.cell.phi(sim.ghost)
             return aeseries(
-                function_average(
-                    data,
-                    sim.dim,
-                    "phi",
-                    sim.cell.theta(sim.ghost)[None, :, None]
-                    * sim.cell.dr(sim.ghost)[None, None, :],
-                ),
-                phi=phi,
+                sim.grid.phi_profile(data),
+                phi=sim.grid.phi.copy(),
             )
 
 
 def _get_indices(sim, data, plane):
-    plane = tuple([list(pl) if type(pl) == range else pl for pl in plane])
-    assert all(pl is None or type(pl) in [list, int, float] for pl in plane), (
-        "Indices must either be int, None, list, float or range."
-    )
-    radius = sim.cell.radius(sim.ghost)
-    theta = sim.cell.theta(sim.ghost)
-    phi = sim.cell.phi(sim.ghost)
-    if sim.dim == 1:
-        if len(plane) > 1:
-            warnings.warn("Too many indices, considering only the first.")
-            plane = tuple(plane[0])
-        if plane is None:
-            return aeseries(data, radius=radius)
-        elif type(plane) == list:
-            return [aeseries(data[i], radius=radius[i]) for i in plane]
-        else:
-            return aeseries(data[plane], radius[plane])
-    elif sim.dim == 2:
-        if len(plane) > 2:
-            warnings.warn("Too many indices, considering only the first two.")
-            plane = tuple(plane[:2])
-        if plane[0] is None and plane[1] is None:
-            return [
-                aeseries(data[i, :], radius=radius)
-                for i in range(data.shape[0])
-            ]
-        elif plane[0] is None:
-            if type(plane[1]) == list:
-                return [aeseries(data[i, :], radius=radius) for i in plane[1]]
-            else:
-                return aeseries(data[plane[1], :], radius=radius)
-        elif plane[1] is None:
-            if type(plane[0]) == list:
-                return [aeseries(data[:, i], radius=theta) for i in plane[0]]
-            else:
-                return aeseries(data[:, plane[0]], radius=theta)
-        else:
-            raise TypeError("Not supported.")
-    else:
-        if len(plane) > 3:
-            warnings.warn(
-                "Too many indices, considering only the first three."
-            )
-            plane = tuple(plane[:3])
-        if isinstance(plane[0], (aerray, float, str)) or (
-            len(plane) == 1 and isinstance(plane[0], int)
-        ):
-            pl = plane[0]
+    """
+    Select data by position. Data axes are ordered as (phi, theta, r), while
+    `plane` is ordered as (r, theta, phi).
 
-            if type(pl) == str:
-                pl = split_number_and_unit(pl)
-            idx = np.argmax(sim.cell.radius(sim.ghost) >= pl)
+    Each entry of `plane` is an int, a list, a range or None (free direction).
+    The returned profiles run along the first free direction (r, then theta,
+    then phi); every other free direction and every list is looped over,
+    giving a list of profiles.
+
+    Examples (3D)
+    - (None, 3, 5): radial profile at i_theta=3, i_phi=5
+    - (1, 0, 0): 2D slice on the plane yz
+    - (10, None, 5): theta profile at i_r=10, i_phi=5
+    - (10, None, None): one theta profile for each phi
+    - (100.0, None, None): (theta, phi) map at radius 100 (grid units)
+    - (10,): (theta, phi) map at radial index 10
+    """
+    plane = [list(pl) if isinstance(pl, range) else pl for pl in plane]
+    assert all(
+        pl is None or isinstance(pl, (list, int, float)) for pl in plane
+    ), "Indices must either be int, None, list, float or range."
+
+    if sim.dim == 3 and plane:
+        first = plane[0]
+        if (
+            isinstance(first, (aerray, str))
+            or (isinstance(first, float) and not isinstance(first, int))
+        ) or (len(plane) == 1 and isinstance(first, int)):
+            if isinstance(first, str):
+                first = split_number_and_unit(first)
+            if isinstance(first, int):
+                idx = first
+            else:
+                if first > sim.grid.radius[-1]:
+                    raise ValueError(f"radius {first} is outside the grid")
+                idx = np.argmax(sim.grid.radius >= first)
             return aeseries(
                 data[..., idx].T,
-                phi=sim.cell.phi(sim.ghost),
-                theta=sim.cell.theta(sim.ghost) - (np.pi / 2 * u.radian),
+                phi=sim.grid.plot_phi.copy(),
+                # shift from colatitude to latitude, for map projections
+                theta=sim.grid.plot_theta.copy() - (np.pi / 2 * u.radian),
             )
-        if plane[0] is None and plane[1] is None and plane[2] is None:
-            raise TypeError("Three None are not supported.")
-        elif plane[0] is None and plane[1] is None:
-            if not type(plane[2]) == int:
-                raise TypeError("Only int index allowed with two None.")
-            return [
-                aeseries(data[plane[2], i, :], radius=radius)
-                for i in range(data.shape[1])
-            ]
-        elif plane[0] is None and plane[2] is None:
-            if not type(plane[1]) == int:
-                raise TypeError("Only int index allowed with two None.")
-            return [
-                aeseries(data[i, plane[1], :], radius=radius)
-                for i in range(data.shape[0])
-            ]
-        elif plane[0] is None and plane[1] is None:
-            if not type(plane[2]) == int:
-                raise TypeError("Only int index allowed with two None.")
-            return [
-                aeseries(data[plane[2], i, :], radius=radius)
-                for i in range(data.shape[1])
-            ]
-        elif plane[1] is None and plane[2] is None:
-            if not type(plane[0]) == int:
-                raise TypeError("Only int index allowed with two None.")
-            return [
-                aeseries(data[i, :, plane[0]], theta=theta)
-                for i in range(data.shape[0])
-            ]
-        elif plane[0] is None:
-            if type(plane[1]) == int:
-                if type(plane[2]) == list:
-                    return [
-                        aeseries(data[i, plane[1], :], radius=radius)
-                        for i in plane[2]
-                    ]
-                else:
-                    return aeseries(data[plane[2], plane[1], :], radius=radius)
-            else:
-                return [
-                    aeseries(data[plane[2], i, :], radius=radius)
-                    for i in plane[1]
-                ]
-        elif plane[1] is None:
-            if type(plane[0]) == int:
-                if type(plane[2]) == list:
-                    return [
-                        aeseries(data[i, :, plane[0]], theta=theta)
-                        for i in plane[2]
-                    ]
-                else:
-                    return aeseries(data[plane[2], :, plane[0]], theta=theta)
-            else:
-                return [
-                    aeseries(data[plane[2], :, i], theta=theta)
-                    for i in plane[0]
-                ]
-        elif plane[2] is None:
-            if type(plane[1]) == int:
-                if type(plane[0]) == list:
-                    return [
-                        aeseries(data[:, plane[1], i], phi=phi)
-                        for i in plane[0]
-                    ]
-                else:
-                    return aeseries(data[:, plane[1], plane[0]], phi=phi)
-            else:
-                return [
-                    aeseries(data[:, i, plane[0]], phi=phi) for i in plane[1]
-                ]
+
+    if len(plane) > sim.dim:
+        warnings.warn(
+            f"Too many indices, considering only the first {sim.dim}."
+        )
+    plane = (plane + [None] * sim.dim)[: sim.dim]
+    if sim.dim == 1:
+        i = plane[0]
+        if i is None:
+            return aeseries(data, radius=sim.grid.radius.copy())
+        if isinstance(i, list):
+            return [aeseries(data[i], radius=sim.grid.radius[j]) for j in i]
+        return aeseries(data[i], radius=sim.grid.radius[i])
+    free = [ax for ax, p in enumerate(plane) if p is None]
+    if not free:
+        raise TypeError("At least one direction must be None.")
+    if len(free) == 3:
+        raise TypeError("Three None are not supported.")
+    names = ("radius", "theta", "phi")[: sim.dim]
+    coords = [sim.grid.radius, sim.grid.plot_theta, sim.grid.plot_phi]
+    coords = coords[: sim.dim]
+    line = free[0]
+    choices = []
+    for ax, p in enumerate(plane):
+        if ax == line:
+            choices.append([slice(None)])
+        elif p is None:
+            choices.append(range(len(coords[ax])))
+        elif isinstance(p, list):
+            choices.append(p)
         else:
-            raise TypeError("Not supported")
+            choices.append([p])
+
+    out = [
+        aeseries(data[idx[::-1]], **{names[line]: coords[line].copy()})
+        for idx in product(*choices)
+    ]
+    return out[0] if len(out) == 1 else out
 
 
 ## RADIUS IN 2D PLOTS

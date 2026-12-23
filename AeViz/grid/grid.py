@@ -1,8 +1,9 @@
 from copy import copy
 
 import numpy as np
+from scipy.interpolate import RegularGridInterpolator
 
-from AeViz.units import aerray, u
+from AeViz.units import aerray, aeseries, u
 from AeViz.utils.files.string_utils import apply_symbol, merge_strings
 from AeViz.utils.math_utils import IDL_derivative
 
@@ -32,16 +33,16 @@ class grid:
         self.radius = radius
         self.theta = theta
         self.phi = phi
-        self.__plot_radius = (
+        self.plot_radius = (
             np.linspace(0, self.radius[-1], len(self.radius), endpoint=True)
             * self.radius.unit
         )
-        self.__plot_theta = (
+        self.plot_theta = (
             np.linspace(0, np.pi, len(self.theta), endpoint=True) * u.radian
             if self.dim > 1
             else np.linspace(0, np.pi, 64, endpoint=True) * u.radian
         )
-        self.__plot_phi = (
+        self.plot_phi = (
             np.linspace(0, 2 * np.pi, len(self.phi), endpoint=True) * u.radian
             if self.dim > 2
             else np.linspace(0, 2 * np.pi, 64, endpoint=True) * u.radian
@@ -132,10 +133,10 @@ class grid:
         Maps a 1D quantity to a 2D grid.
         """
         if self.dim == 1:
-            return np.tile(quantity, (len(self.__plot_theta), 1))
+            return np.tile(quantity, (len(self.plot_theta), 1))
         elif self.dim == 2:
             quantity = quantity[quantity.shape[0] // 2, :]
-            return np.tile(quantity, (len(self.__plot_phi), 1))
+            return np.tile(quantity, (len(self.plot_phi), 1))
         else:
             raise TypeError(
                 "Your simulation is 3D, you are not supposed to \
@@ -380,7 +381,7 @@ class grid:
         if self.dim == 2:
             axes = (-1,)
         else:
-            axes = (0, 2)
+            axes = (1, 2)
         mask = np.isfinite(quantity)
         dV = self._metric().dVolume_integration(self.__ghost)
         av = np.nansum(quantity * mask * dV, axis=axes) / np.nansum(
@@ -406,7 +407,7 @@ class grid:
         if self.dim == 2:
             axes = (-1,)
         else:
-            axes = (1, 2)
+            axes = (0, 2)
         mask = np.isfinite(quantity)
         dV = self._metric().dVolume_integration(self.__ghost)
         av = np.nansum(quantity * mask * dV, axis=axes) / np.nansum(
@@ -497,21 +498,87 @@ class grid:
             proj = proj.value
         return proj
 
+    def project_on_plane(self, quantity, axis):
+        if self.dim != 3:
+            raise ValueError(
+                "Impossible to project on to a plane in less than 3D"
+            )
+        normal = np.asarray(axis, dtype=float)
+        if normal.shape != (3,) or not np.linalg.norm(normal) > 0:
+            raise ValueError("The axis needs to be a non-zero 3D vector.")
+        normal = normal / np.linalg.norm(normal)
+        n0 = np.array([1.0, 0, 0] if abs(normal[0]) < 0.9 else [0, 1.0, 0])
+        e1 = n0 - (n0 @ normal) * normal
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(normal, e1)
+
+        # Data coordinates
+        r = self.plot_radius.value
+        theta = self.plot_theta.value
+        phi = self.plot_phi.value
+
+        direction = np.cos(phi)[:, None] * e1 + np.sin(phi)[:, None] * e2
+
+        # Angles depend only on alpha, and the radius is exactly plot_radius
+        theta_q = np.arccos(np.clip(direction[:, 2], -1, 1))
+        phi_q = np.arctan2(direction[:, 1], direction[:, 0])
+        phi_q = phi[0] + np.mod(phi_q - phi[0], 2 * np.pi)
+
+        points = np.stack(
+            np.broadcast_arrays(
+                phi_q[:, None], theta_q[:, None], np.log10(r)[None, :]
+            ),
+            axis=-1,
+        )
+
+        # One ghost cell on each side of phi and theta, allocated only once
+        nph, nth, nr = quantity.shape
+        data = np.empty((nph + 2, nth + 2, nr))
+        data[1:-1, 1:-1] = quantity.value
+        # across the poles: same theta ring, phi + pi
+        for ghost, edge in ((0, 0), (-1, -1)):
+            data[1:-1, ghost] = np.roll(
+                quantity.value[:, edge], nph // 2, axis=0
+            )
+        data[0], data[-1] = data[-2], data[1]  # periodic in phi
+        theta = np.concatenate([[-theta[0]], theta, [2 * np.pi - theta[-1]]])
+        phi = np.concatenate(
+            [[phi[-1] - 2 * np.pi], phi, [phi[0] + 2 * np.pi]]
+        )
+
+        interp = RegularGridInterpolator(
+            (phi, theta, np.log10(r)),
+            data,
+            bounds_error=False,
+            fill_value=np.nan,
+        )
+        out_data = aerray(
+            interp(points),
+            quantity.unit,
+            quantity.name,
+            quantity.label,
+            quantity.cmap,
+            quantity.limits,
+            quantity.log,
+        )
+        X, Y = self.__2D_cartesian_plot_grid_3D("xy")
+        X.set(name="e1", label="$e_1$")
+        Y.set(name="e2", label="$e_2$")
+        return aeseries(out_data, e1=X, e2=Y)
+
     def __1D_cartesian_grid(self):
         return self.radius
 
     def __2D_cartesian_plot_grid_1D(self, plane="xz"):
         X = (
-            self.__plot_radius[None, :] * np.sin(self.__plot_phi)[:, None]
+            self.plot_radius[None, :] * np.sin(self.plot_phi)[:, None]
             if plane in ["xy", "yx"]
-            else self.__plot_radius[None, :]
-            * np.sin(self.__plot_theta)[:, None]
+            else self.plot_radius[None, :] * np.sin(self.plot_theta)[:, None]
         )
         Y = (
-            self.__plot_radius[None, :] * np.cos(self.__plot_phi)[:, None]
+            self.plot_radius[None, :] * np.cos(self.plot_phi)[:, None]
             if plane in ["xy", "yx"]
-            else self.__plot_radius[None, :]
-            * np.cos(self.__plot_theta)[:, None]
+            else self.plot_radius[None, :] * np.cos(self.plot_theta)[:, None]
         )
         X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
         Y.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
@@ -519,16 +586,14 @@ class grid:
 
     def __2D_cartesian_plot_grid_2D(self, plane):
         X = (
-            self.__plot_radius[None, :] * np.sin(self.__plot_phi)[:, None]
+            self.plot_radius[None, :] * np.sin(self.plot_phi)[:, None]
             if plane in ["xy", "yx"]
-            else self.__plot_radius[None, :]
-            * np.sin(self.__plot_theta)[:, None]
+            else self.plot_radius[None, :] * np.sin(self.plot_theta)[:, None]
         )
         Y = (
-            self.__plot_radius[None, :] * np.cos(self.__plot_phi)[:, None]
+            self.plot_radius[None, :] * np.cos(self.plot_phi)[:, None]
             if plane in ["xy", "yx"]
-            else self.__plot_radius[None, :]
-            * np.cos(self.__plot_theta)[:, None]
+            else self.plot_radius[None, :] * np.cos(self.plot_theta)[:, None]
         )
         X.set(
             name="X",
@@ -547,14 +612,14 @@ class grid:
     def __2D_cartesian_plot_grid_3D(self, plane):
         if plane in ["xy", "yx"]:
             X = (
-                self.__plot_radius[None, :]
+                self.plot_radius[None, :]
                 * np.sin(self.__theta_plot[len(self.__theta_plot) // 2])
-                * np.cos(self.__plot_phi)[:, None]
+                * np.cos(self.plot_phi)[:, None]
             )
             Y = (
-                self.__plot_radius[None, :]
+                self.plot_radius[None, :]
                 * np.sin(self.__theta_plot[len(self.__theta_plot) // 2])
-                * np.sin(self.__plot_phi)[:, None]
+                * np.sin(self.plot_phi)[:, None]
             )
             X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
             Y.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
@@ -562,27 +627,21 @@ class grid:
             theta = np.concatenate(
                 [self.__theta_plot, self.__theta_plot + (np.pi * u.radian)]
             )
-            X = self.__plot_radius[None, :] * np.sin(theta)[:, None]
-            Y = self.__plot_radius[None, :] * np.cos(theta)[:, None]
+            X = self.plot_radius[None, :] * np.sin(theta)[:, None]
+            Y = self.plot_radius[None, :] * np.cos(theta)[:, None]
             X.set(name="X", label=r"$X$", log=False, limits=[-1.5e7, 1.5e7])
             Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
         elif plane in ["yz", "zy"]:
             theta = np.concatenate(
                 [self.__theta_plot, self.__theta_plot + (np.pi * u.radian)]
             )
-            X = self.__plot_radius[None, :] * np.sin(theta)[:, None]
-            Y = self.__plot_radius[None, :] * np.cos(theta)[:, None]
+            X = self.plot_radius[None, :] * np.sin(theta)[:, None]
+            Y = self.plot_radius[None, :] * np.cos(theta)[:, None]
             X.set(name="Y", label=r"$Y$", log=False, limits=[-1.5e7, 1.5e7])
             Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
         elif plane in ["xz_phi_avg", "zx_phi_avg", "yz_phi_avg", "zy_phi_avg"]:
-            X = (
-                self.__plot_radius[None, :]
-                * np.sin(self.__theta_plot)[:, None]
-            )
-            Y = (
-                self.__plot_radius[None, :]
-                * np.cos(self.__theta_plot)[:, None]
-            )
+            X = self.plot_radius[None, :] * np.sin(self.__theta_plot)[:, None]
+            Y = self.plot_radius[None, :] * np.cos(self.__theta_plot)[:, None]
             X.set(name="X", label=r"$X$", log=False, limits=[0, 1.5e7])
             Y.set(name="Z", label=r"$Z$", log=False, limits=[-1.5e7, 1.5e7])
         else:
