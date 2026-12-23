@@ -1,9 +1,14 @@
-from typing import Literal
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
 from AeViz.units.aerray import aerray
 from AeViz.utils.files.string_utils import merge_strings
+
+if TYPE_CHECKING:
+    from AeViz.simulation import Simulation
 
 
 def function_average(
@@ -438,3 +443,31 @@ def inplace_smooth(quantity: aerray, dim: int) -> aerray:
                 )
     qt_out.set(name=nm, label=lb, limits=lm, cmap=cm, log=lg)
     return qt_out
+
+
+def return_axis(simulation: Simulation, axis: str | tuple) -> np.ndarray:
+    """
+    Takes in input a tuple or a string and returns a 3-tuple as an axis
+
+    Parameters
+    ----------
+    sim : Simulation
+        simulation object
+    axis : str | tuple
+        axis
+
+    Returns
+    -------
+    np.ndarray
+        axis of rotation
+    """
+    if isinstance(axis, str):
+        axis = axis.lower().replace("pns", "PNS")
+        func = getattr(simulation, axis).angular_momentum
+        at = func(comp="tot").value
+        axis = (func(comp=comp).value / at for comp in ("x", "y", "z"))
+    if isinstance(axis, tuple):
+        axis = np.array(axis)
+        axis /= np.linalg.norm(axis)
+
+    return axis

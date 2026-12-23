@@ -159,7 +159,7 @@ class InstabilitiesMethods(SimulationCore):
     @get_grid
     @smooth
     @finite_differences
-    def Rossby_number(self, file_name, lenghtscale=True, **kwargs):
+    def Rossby_number(self, file_name, lenghtscale=True, axis=None, **kwargs):
         """
         Returns the Rossby number at specific timestep. Defined as
         in `https://doi.org/10.3847/1538-4357/ac4507`:
@@ -180,7 +180,11 @@ class InstabilitiesMethods(SimulationCore):
             H = 1
         ross = (
             self.convective_velocity(file_name)
-            / (self.cell.radius(self.ghost) * self.omega(file_name) * H)
+            / (
+                self.cell.radius(self.ghost)
+                * self.omega(file_name, axis=axis)
+                * H
+            )
             * u.radian
         )
         ross.set(
@@ -195,7 +199,7 @@ class InstabilitiesMethods(SimulationCore):
     @get_grid
     @smooth
     @finite_differences
-    def epicyclic_frequency(self, file_name, **kwargs):
+    def epicyclic_frequency(self, file_name, axis=None, **kwargs):
         """
         Returns the epicyclic frequency at specific timestep. Defined as
         kappa² = ( (2Ω) /  R ) ∂(R²Ω)/∂R
@@ -203,30 +207,38 @@ class InstabilitiesMethods(SimulationCore):
         """
         if self.dim == 1:
             return None
-        # get the spherical coordinates
-        r = self.cell.radius(self.ghost)
-        theta = self.cell.theta(self.ghost)
-        # get the rotational frequency
-        omega = self.omega(file_name)
-        # We need to derive omega by r and theta
-        domgdr = IDL_derivative(r, omega)
-        domgdtheta = IDL_derivative(theta, omega, "theta")
-        # fix r and theta dimensions according to the simulation dimension
-        if self.dim == 2:
-            r = r[None, :]
-            theta = theta[:, None]
-        elif self.dim == 3:
-            r = r[None, None, :]
-            theta = theta[None, :, None]
+        if axis is None or self.dim < 3:
+            # get the spherical coordinates
+            r = self.cell.radius(self.ghost)
+            theta = self.cell.theta(self.ghost)
+            # get the rotational frequency
+            omega = self.omega(file_name)
+            # We need to derive omega by r and theta
+            domgdr = IDL_derivative(r, omega)
+            domgdtheta = IDL_derivative(theta, omega, "theta")
+            # fix r and theta dimensions according to the simulation dimension
+            if self.dim == 2:
+                r = r[None, :]
+                theta = theta[:, None]
+            elif self.dim == 3:
+                r = r[None, None, :]
+                theta = theta[None, :, None]
+            else:
+                raise ValueError("Dimension not recognized.")
+            # get the cylindrical radius
+            R = r * np.sin(theta)
+            domgdr /= np.sin(theta)
+            domgdtheta /= r * np.cos(theta)
+            kappa = (
+                (2 * omega)
+                / R
+                * (R**2 * (domgdr + domgdtheta) + 2 * R * omega)
+            )
         else:
-            raise ValueError("Dimension not recognized.")
-        # get the cylindrical radius
-        R = r * np.sin(theta)
-        domgdr /= np.sin(theta)
-        domgdtheta /= r * np.cos(theta)
-        kappa = (
-            (2 * omega) / R * (R**2 * (domgdr + domgdtheta) + 2 * R * omega)
-        )
+            r = self.grid.radius
+            omg = self.omega(file_name, axis=axis)
+            domega_dr = IDL_derivative(r, omg)
+            kappa = 2.0 * omg * (2.0 * omg + r[None, None, :] * domega_dr)
         kappa.set(
             name="kappa",
             label=r"$\kappa^2$",
@@ -239,8 +251,10 @@ class InstabilitiesMethods(SimulationCore):
     @get_grid
     @smooth
     @finite_differences
-    def Solberg_Hoiland(self, file_name, **kwargs):
-        so = self.BV_frequency(file_name) + self.epicyclic_frequency(file_name)
+    def Solberg_Hoiland(self, file_name, axis=None, **kwargs):
+        so = self.BV_frequency(file_name) + self.epicyclic_frequency(
+            file_name, axis
+        )
         so.set(
             name="soldberg hoiland criterion",
             label=r"$\omega^2_{\rm SH}$",

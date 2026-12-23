@@ -12,9 +12,9 @@ def merge_strings(*args):
         return None
     if len(args) == 1:
         return args
-    if any([ar is None for ar in args]):
+    if any(ar is None for ar in args):
         return None
-    assert all([type(ar) == str for ar in args]), (
+    assert all(type(ar) == str for ar in args), (
         "Can only be concatenating strings"
     )
     out_string = r""

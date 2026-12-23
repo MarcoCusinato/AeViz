@@ -12,6 +12,7 @@ from AeViz.utils.decorators.simulation import (
     mask_points,
     smooth,
 )
+from AeViz.utils.math_utils import return_axis
 
 
 class HydroMethods(SimulationCore):
@@ -224,6 +225,33 @@ class HydroMethods(SimulationCore):
     @derive
     @finite_differences
     @hdf_isopen
+    def phi_velocity(self, file_name, **kwargs):
+        if self.relativistic:
+            ivz = "I_VELZ"
+        else:
+            ivz = "I_VZ"
+        data = self.ghost.remove_ghost_cells(
+            np.squeeze(
+                self.data_h5["thd/data"][..., self.hydroTHD_index["thd"][ivz]]
+            ),
+            self.dim,
+        )
+        return aerray(
+            data,
+            u.cm / u.s,
+            "velocity_phi",
+            r"$v_\phi$",
+            "cividis",
+            [1e7, 3e10],
+            log=True,
+        )
+
+    @get_grid
+    @mask_points
+    @smooth
+    @derive
+    @finite_differences
+    @hdf_isopen
     def total_velocity(self, file_name, **kwargs):
         vtot = self.radial_velocity(file_name) ** 2
         if self.dim > 1:
@@ -247,27 +275,36 @@ class HydroMethods(SimulationCore):
     @smooth
     @derive
     @finite_differences
-    @hdf_isopen
-    def phi_velocity(self, file_name, **kwargs):
-        if self.relativistic:
-            ivz = "I_VELZ"
+    def rotational_velocity(self, file_name, axis=None):
+        if axis is None or self.dim < 3:
+            vrot = self.phi_velocity(file_name)
         else:
-            ivz = "I_VZ"
-        data = self.ghost.remove_ghost_cells(
-            np.squeeze(
-                self.data_h5["thd/data"][..., self.hydroTHD_index["thd"][ivz]]
-            ),
-            self.dim,
-        )
-        return aerray(
-            data,
-            u.cm / u.s,
-            "velocity_phi",
-            r"$v_\phi$",
-            "cividis",
-            [1e7, 3e10],
+            axis = return_axis(self, axis)
+            vr, vt, vp = (
+                self.radial_velocity(file_name),
+                self.theta_velocity(file_name),
+                self.phi_velocity(file_name),
+            )
+            X = self.grid.cartesian_grid()
+            X_perp = (
+                X
+                - np.tensordot(axis, X, axes=(0, 0))[None, ...]
+                * axis[:, None, None, None]
+            )
+            R = np.linalg.norm(X_perp, axis=0) + 1e-12
+            e_R = X_perp / (R)
+            e_rot = np.cross(axis[:, None, None, None], e_R, axis=0)
+            vx, vy, vz = self.grid.spherical_to_cartesian(vr, vt, vp)
+            v = np.array([vx.value, vy.value, vz.value])
+            vrot = np.nansum(v * e_rot, axis=0) * vp.unit
+        vrot.set(
+            label=r"$v_{\rm rot,PNS}$",
+            name="rotational_velocity",
+            limits=[1e7, 3e10],
+            cmap="twilight_shifted",
             log=True,
         )
+        return vrot
 
     @get_grid
     @mask_points
@@ -299,7 +336,22 @@ class HydroMethods(SimulationCore):
     @smooth
     @finite_differences
     @derive
-    def omega(self, file_name, **kwargs):
+    def omega(self, file_name, axis=None, **kwargs):
+        """
+        Returns the rotational frequency wrt the axis
+
+        Parameters
+        ----------
+        file_name : str
+            name of the file to open
+        axis : str | tuple, optional
+            axis wrt compute the rotational velocity, by default None
+            (z-axis)
+
+        Returns
+        -------
+        aerray
+        """
         assert self.dim in [2, 3], "No rotational velocity in 1D"
         if self.dim == 2:
             data = self.phi_velocity(file_name) / (
@@ -307,12 +359,24 @@ class HydroMethods(SimulationCore):
                 * self.cell.radius(self.ghost)[None, :]
             )
         else:
-            data = self.phi_velocity(file_name) / (
-                np.sin(self.cell.theta(self.ghost))[None, :, None]
-                * self.cell.radius(self.ghost)[None, None, :]
-            )
+            if axis is None:
+                data = self.phi_velocity(file_name) / (
+                    np.sin(self.cell.theta(self.ghost))[None, :, None]
+                    * self.cell.radius(self.ghost)[None, None, :]
+                )
+            else:
+                axis = return_axis(self, axis)
+                X = self.grid.cartesian_grid()
+                X_perp = (
+                    X
+                    - np.tensordot(axis, X, axes=(0, 0))[None, ...]
+                    * axis[:, None, None, None]
+                )
+                R = np.linalg.norm(X_perp, axis=0) + 1e-12
+                data = self.rotational_velocity(file_name).value / R
+
         return aerray(
-            data,
+            data.value,
             u.rad / u.s,
             "omega",
             r"$\Omega$",

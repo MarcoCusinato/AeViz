@@ -25,7 +25,7 @@ from AeViz.utils.files.path_utils import (
     pltf,
     simulation_local_storage_folder,
 )
-from AeViz.utils.utils import time_array
+from AeViz.utils.physics.time import time_array
 
 
 class SimulationCore:
