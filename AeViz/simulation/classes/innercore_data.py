@@ -2,8 +2,8 @@ import os
 from typing import Literal
 
 import numpy as np
-from Aeviz.units import u
 
+from AeViz.units import u
 from AeViz.utils.decorators.simulation import derive, smooth, sum_tob
 from AeViz.utils.files.file_utils import create_series, load_dataset
 
