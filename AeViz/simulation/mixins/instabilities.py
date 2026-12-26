@@ -227,13 +227,8 @@ class InstabilitiesMethods(SimulationCore):
                 raise ValueError("Dimension not recognized.")
             # get the cylindrical radius
             R = r * np.sin(theta)
-            domgdr /= np.sin(theta)
-            domgdtheta /= r * np.cos(theta)
-            kappa = (
-                (2 * omega)
-                / R
-                * (R**2 * (domgdr + domgdtheta) + 2 * R * omega)
-            )
+            domgdR = np.sin(theta) * domgdr + np.cos(theta) / r * domgdtheta
+            kappa = 4 * omega**2 + 2 * R * omega * domgdR
         else:
             r = self.grid.radius
             omg = self.omega(file_name, axis=axis)
