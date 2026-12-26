@@ -197,7 +197,7 @@ def _get_plane_avgs(sim, data, plane):
             return aeseries(data, radius=sim.grid.radius.copy())
         else:
             return aeseries(
-                sim.grid_omega_average(data),
+                sim.grid.omega_average(data),
                 radius=sim.grid.radius.copy(),
             )
     elif plane in ["theta", "th"]:
