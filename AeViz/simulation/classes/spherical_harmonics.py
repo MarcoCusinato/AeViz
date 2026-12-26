@@ -86,7 +86,7 @@ class SphericalHarmonicsData:
             self.grid.radius[:, None] <= self.grid.radius[r2index]
         )
         out_t = np.nansum(np.where(mask, qt * dV, 0), axis=0) / np.nansum(
-            np.where(mask, dV, 0)
+            np.where(mask, dV, 0), axis=0
         )
         out_t.set(
             name=nm,
@@ -208,13 +208,7 @@ class SphericalHarmonicsData:
             index = l
             m = 0
         else:
-            index = 0
-            for ll in range(l + 1):
-                for mm in range(-ll, ll + 1):
-                    if ll == l and mm == m:
-                        index += 1
-                        break
-                    index += 1
+            index = int(l**2 + l + m) 
             if index >= dd.shape[0]:
                 raise ValueError(
                     "l out of range, maximum l decomposition available is 5"
