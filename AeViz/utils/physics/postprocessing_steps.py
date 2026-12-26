@@ -127,11 +127,10 @@ def supernova_step(context: dict, file_name: str) -> tuple[aerray, dict]:
                 (vx * Z - vz * X),
                 (vy * X - vx * Y),
             )
-        jtot = np.sqrt(jx**2 + jy**2 + jz**2)
         shell_jx = np.nansum(jx, axis=tuple(range(simulation.dim - 1)))
         shell_jy = np.nansum(jy, axis=tuple(range(simulation.dim - 1)))
         shell_jz = np.nansum(jz, axis=tuple(range(simulation.dim - 1)))
-        shell_jtot = np.nansum(jtot, axis=tuple(range(simulation.dim - 1)))
+        shell_jtot = np.sqrt(shell_jx**2 + shell_jy**2 + shell_jz**2)
     ## Compute inertia moment
     if simulation.dim < 3:
         Inertia = dmass * rperp2
