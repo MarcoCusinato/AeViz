@@ -119,6 +119,13 @@ class grid:
             )
         return self.__3D_spherical_to_cartesian(r, th, ph, add_front, add_back)
 
+    def cartesian_to_spherical(self, x=None, y=None, z=None):
+        if self.dim == 1:
+            return x
+        if self.dim == 2:
+            return self.__2D_cartesian_to_spherical(x, y, z)
+        return self.__3D_cartesian_to_spherical(x, y, z)
+
     def plot_cartesian_grid(self, plane):
         """
         Returns a 2D cartesian grid for plotting.
@@ -716,6 +723,26 @@ class grid:
         Y = r * sint * sinp + th * cost * sinp + ph * cosp
         Z = r * cost - th * sint
         return X, Y, Z
+
+    def __2D_cartesian_to_spherical(self, x, y, z):
+        st = np.sin(self.theta)[:, None]
+        ct = np.cos(self.theta)[:, None]
+        R = x * st + z * ct
+        TH = x * ct - z * st
+        if y is not None:
+            PH = y / st
+            return R, TH, PH
+        return R, TH
+
+    def __3D_cartesian_to_spherical(self, x, y, z):
+        st = np.sin(self.theta)[None, :, None]
+        ct = np.cos(self.theta)[None, :, None]
+        sp = np.sin(self.phi)[:, None, None]
+        cp = np.cos(self.phi)[:, None, None]
+        R = x * st * cp + y * st * sp + z * ct
+        TH = x * ct * cp + y * ct * sp - z * st
+        PH = -x * sp + y * cp
+        return R, TH, PH
 
     def __vector_components(self, quantity):
         """List of components from a list/tuple or an array with components
