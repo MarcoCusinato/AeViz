@@ -465,7 +465,8 @@ def return_axis(simulation: Simulation, axis: str | tuple) -> np.ndarray:
         axis = axis.lower().replace("pns", "PNS")
         func = getattr(simulation, axis).angular_momentum
         at = func(comp="tot").value
-        axis = (func(comp=comp).value / at for comp in ("x", "y", "z"))
+        axis = [func(comp=comp).value / at for comp in ("x", "y", "z")]
+        axis = tuple(axis)
     if isinstance(axis, tuple):
         axis = np.array(axis)
         axis /= np.linalg.norm(axis)
