@@ -471,3 +471,35 @@ def return_axis(simulation: Simulation, axis: str | tuple) -> np.ndarray:
         axis /= np.linalg.norm(axis)
 
     return axis
+
+
+def dot(x: list | np.ndarray, y: list | np.ndarray, dim=3):
+    """
+    Returns the dot product
+
+    Parameters
+    ----------
+    x : list | np.ndarray
+        first vector
+    y : list | np.ndarray
+        second vector
+    """
+    if isinstance(x, np.ndarray) and isinstance(y, np.ndarray):
+        return np.sum(x * y, axis=0)
+    return sum(x[i] * y[i] for i in range(dim))
+
+
+def project_along(x: list, gg: list, dim=3):
+    """
+    projects with the selected matrix
+
+    Parameters
+    ----------
+    x : list
+        vector
+    gg : list
+        matrix
+    dim : int, optional
+        vector and matrix dimension, by default 3
+    """
+    return [sum(gg[i][j] * x[j] for j in range(dim)) for i in range(dim)]

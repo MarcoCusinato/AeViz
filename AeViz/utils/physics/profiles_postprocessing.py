@@ -4,8 +4,9 @@ import numpy as np
 
 from AeViz.simulation import Simulation
 from AeViz.units import aerray, u
+from AeViz.units.constants import constants as c
 from AeViz.utils.files.string_utils import merge_strings
-from AeViz.utils.math_utils import IDL_derivative
+from AeViz.utils.math_utils import IDL_derivative, dot, project_along
 
 
 def declare_profiles_dictionary(dim: int, magdim: int) -> dict:
@@ -66,6 +67,10 @@ def declare_profiles_dictionary(dim: int, magdim: int) -> dict:
             profiles_dictionary["magnetic_field_theta_profile"] = []
             profiles_dictionary["magnetic_field_phi_profile"] = []
             profiles_dictionary["magnetic_field_total_profile"] = []
+            profiles_dictionary["magnetic_energy_radial_profile"] = []
+            profiles_dictionary["magnetic_energy_theta_profile"] = []
+            profiles_dictionary["magnetic_energy_phi_profile"] = []
+
     if dim > 2:
         profiles_dictionary["rotational_velocity_profile"] = []
         profiles_dictionary["residual_velocity_profile"] = []
@@ -76,6 +81,18 @@ def declare_profiles_dictionary(dim: int, magdim: int) -> dict:
         if magdim > 1:
             profiles_dictionary["magnetic_field_poloidal_profile"] = []
             profiles_dictionary["magnetic_field_toroidal_profile"] = []
+            profiles_dictionary["magnetic_energy_poloidal_profile"] = []
+            profiles_dictionary["magnetic_energy_toroidal_profile"] = []
+            profiles_dictionary["magnetic_energy_compression_profile"] = []
+            profiles_dictionary["magnetic_energy_stretching_profile"] = []
+            profiles_dictionary[
+                "magnetic_energy_stretching_poloidal_profile"
+            ] = []
+            profiles_dictionary[
+                "magnetic_energy_stretching_toroidal_profile"
+            ] = []
+            profiles_dictionary["magnetic_energy_advection_profile"] = []
+            profiles_dictionary["magnetic_energy_winding_profile"] = []
 
     return profiles_dictionary
 
@@ -377,6 +394,16 @@ def __compute_2D_profiles(
 
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name, comp="all")
+        dV = simulation.cell.dVolume_integration(simulation.ghost)
+        ebr = np.nansum(
+            br**2 * dV / (2 * c.mu0), axis=tuple(range(simulation.dim - 1))
+        )
+        ebt = np.nansum(
+            bt**2 * dV / (2 * c.mu0), axis=tuple(range(simulation.dim - 1))
+        )
+        ebp = np.nansum(
+            bp**2 * dV / (2 * c.mu0), axis=tuple(range(simulation.dim - 1))
+        )
         btot = simulation.magnetic_fields(file_name, comp="tot")
         btot = simulation.grid.omega_average(btot)
         br = simulation.grid.omega_average(br)
@@ -392,6 +419,36 @@ def __compute_2D_profiles(
         profiles_dictionary["magnetic_field_total_profile"].append(
             btot[..., None]
         )
+        ebr.set(
+            label=r"$E_{\mathrm{mag},r}$",
+            name="radial_magnetic_energy",
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        ebt.set(
+            label=r"$E_{\mathrm{mag},\tehta}$",
+            name="theta_magnetic_energy",
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        ebp.set(
+            label=r"$E_{\mathrm{mag},\phi}$",
+            name="phi_magnetic_energy",
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        profiles_dictionary["magnetic_energy_radial_profile"].append(
+            ebr[..., None]
+        )
+        profiles_dictionary["magnetic_energy_theta_profile"].append(
+            ebt[..., None]
+        )
+        profiles_dictionary["magnetic_energy_phi_profile"].append(
+            ebp[..., None]
+        )
 
 
 def __compute_3D_profiles(
@@ -404,11 +461,22 @@ def __compute_3D_profiles(
     grid_unit: u,
 ) -> None:
     ephi = np.cross(n[:, None, None, :], eR, axis=0)
-
+    ephi = np.cross(n[:, None, None, :], eR, axis=0)
+    e_tor = simulation.grid.cartesian_to_spherical(ephi[0], ephi[1], ephi[2])
+    e_cyl = simulation.grid.cartesian_to_spherical(eR[0], eR[1], eR[2])
+    dV = simulation.cell.dVolume_integration(simulation.ghost)
+    r = simulation.grid.radius
+    th = simulation.grid.theta
+    ph = simulation.grid.phi
+    st = np.sin(th)[None, :, None]
+    ct = np.cos(th)[None, :, None]
+    cot = ct / st
     vr = simulation.radial_velocity(file_name)
     vt = simulation.theta_velocity(file_name)
     vp = simulation.phi_velocity(file_name)
     br, bt, bp = simulation.magnetic_fields(file_name)
+    v = [vr, vt, vp]
+    b = [br, bt, bp]
     vconv = simulation.convective_velocity(file_name)
     rho = simulation.rho(file_name)
     kappa_og = simulation.epicyclic_frequency(file_name)
@@ -441,13 +509,25 @@ def __compute_3D_profiles(
     )
 
     ## Follow the shell axis
-    r = simulation.grid.radius
-    H = 1 / np.abs(IDL_derivative(r, rho) / rho * r)
-    mask_z = np.ones_like(vr.value) * n[2] > 0.995
+    GG = []
+    RR = r[None, None, :]
+    for vv in v:
+        d_r, d_th, d_ph = (
+            IDL_derivative(r, vv),
+            IDL_derivative(th, vv, "theta"),
+            IDL_derivative(vv, ph, "phi"),
+        )
+        GG.append([d_r, d_th / RR, d_ph / (RR * st)])
+    GG[0][1] -= vt / RR
+    GG[0][2] -= vp / RR
+    GG[1][1] += vr / RR
+    GG[1][2] -= cot * vp / RR
+    GG[2][2] += (vr + cot * vt) / RR
 
-    vx, vy, vz = simulation.grid.spherical_to_cartesian(vr, vt, vp)
-    v_cart = np.array([vx.value, vy.value, vz.value])
-    vrot = np.where(mask_z, vp, np.nansum(v_cart * ephi, axis=0) * vr.unit)
+    H = 1 / np.abs(IDL_derivative(r, rho) / rho * r)
+
+    vrot = dot(v, e_tor)
+
     vrot.set(
         name=vp.name,
         label=r"$v_{\rm rot}$",
@@ -455,22 +535,18 @@ def __compute_3D_profiles(
         cmap=vp.cmap,
         log=vp.log,
     )
-    vres = np.where(
-        mask_z,
-        np.sqrt(vr**2 + vt**2),
-        np.sqrt(
-            np.nansum((v_cart - (vrot.value[None, ...] * ephi)) ** 2, axis=0)
-        )
-        * vr.unit,
+    vres = (
+        np.sqrt(np.sum((np.array(v) - vrot.value * e_tor) ** 2, axis=0))
+        * vr.unit
     )
     vres.set(
         name=vconv.name,
-        label=r"$v_{\rm rot}$",
+        label=r"$v_{\rm conv}$",
         limits=vconv.limits,
         cmap=vconv.cmap,
         log=vconv.log,
     )
-    omg = np.where(mask_z, omega_og, vrot / (X_perp * grid_unit))
+    omg = vrot / (X_perp * grid_unit)
     omg.set(
         name=omega_og.name,
         label=omega_og.label,
@@ -479,9 +555,8 @@ def __compute_3D_profiles(
         log=omega_og.log,
     )
 
-    bx, by, bz = simulation.grid.spherical_to_cartesian(br, bt, bp)
-    bcart = np.array([bx.value, by.value, bz.value])
-    btor = np.where(mask_z, bp, np.nansum(bcart * ephi, axis=0) * br.unit)
+    btor = dot(b, e_tor)
+    bcyl = dot(b, e_cyl)
     btor.set(
         name="B_tor",
         label=r"$B_\mathrm{tor}$",
@@ -489,14 +564,8 @@ def __compute_3D_profiles(
         cmap="coolwarm",
         log=bp.log,
     )
-    bpol = np.where(
-        mask_z,
-        np.sqrt(br**2 + bt**2),
-        np.sqrt(
-            np.nansum((bcart - (btor.value[None, ...] * ephi)) ** 2, axis=0)
-        )
-        * br.unit,
-    )
+    bpol_vec = (np.array(b) - btor * e_tor) * br.unit
+    bpol = np.sqrt(np.sum(bpol_vec**2, axis=0))
     bpol.set(
         name="B_pol",
         label=r"$B_\mathrm{pol}$",
@@ -509,8 +578,7 @@ def __compute_3D_profiles(
         name="Rossby", label=r"$Ro$", cmap="RdYlBu_r", log=False, limits=[0, 1]
     )
 
-    domega_dr = IDL_derivative(r, omg)
-    kappa2 = 2.0 * omg * (2.0 * omg + r[None, None, :] * domega_dr)
+    kappa2 = 2 * omg * (omg + dot(e_tor, project_along(e_cyl, GG)))
     kappa2.set(
         name=kappa_og.name,
         label=kappa_og.label,
@@ -525,6 +593,77 @@ def __compute_3D_profiles(
         limits=bv_freq.limits,
         cmap="seismic",
         log=True,
+    )
+
+    ## magnetic energies
+    EE = -0.5 * (br**2 + bt**2 + bp**2)
+    compression = EE * (GG[0][0] + GG[1][1] + GG[2][2]) / c.mu0
+    advection = -(
+        IDL_derivative(r, RR**2 * EE * vr) / RR**2
+        + IDL_derivative(th, st * EE * vt, "theta") / (RR * st)
+        + IDL_derivative(ph, EE * vp, "phi") / (RR * st)
+    )
+    winding = btor * (dot(e_tor, project_along(bpol_vec, GG)) - omg * bcyl)
+    stretching = dot(b, project_along(b, GG)) / c.mu0
+    stretching_phi = btor**2 * dot(e_tor, project_along(e_tor))
+    stretching_pol = stretching - winding - stretching_phi
+
+    compression = np.nansum(compression * dV, axis=(0, 1))[..., None]
+    advection = np.nansum(advection * dV, axis=(0, 1))[..., None]
+    stretching = np.nansum(stretching * dV, axis=(0, 1))[..., None]
+    stretching_phi = np.nansum(stretching_phi * dV, axis=(0, 1))[..., None]
+    stretching_pol = np.nansum(stretching_pol * dV, axis=(0, 1))[..., None]
+    etor = np.nansum(btor**2 * 0.5 * dV / c.mu0, axis=(0, 1))[..., None]
+    epol = np.nansum(bpol**2 * 0.5 * dV / c.mu0, axis=(0, 1))[..., None]
+
+    compression.set(
+        label=r"$E_{\rm comp}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    advection.set(
+        label=r"$E_{\rm adv}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    stretching.set(
+        label=r"$E_{\rm stretch}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    stretching_phi.set(
+        label=r"$E_{\rm stretch, tor}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    stretching_pol.set(
+        label=r"$E_{\rm stretch, pol}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    epol.set(
+        label=r"$E_{\rm pol}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    etor.set(
+        label=r"$E_{\rm tor}$",
+        name="radial_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
     )
     profiles_dictionary["omega_axis_profile"].append(
         simulation.grid.omega_average(omg)[..., None]
@@ -549,4 +688,20 @@ def __compute_3D_profiles(
     )
     profiles_dictionary["magnetic_field_toroidal_profile"].append(
         simulation.grid.omega_average(btor)[..., None]
+    )
+    profiles_dictionary["magnetic_energy_poloidal_profile"].append(epol)
+    profiles_dictionary["magnetic_energy_toroidal_profile"].append(etor)
+    profiles_dictionary["magnetic_energy_compression_profile"].append(
+        compression
+    )
+    profiles_dictionary["magnetic_energy_stretching_profile"].append(
+        stretching
+    )
+    profiles_dictionary["magnetic_energy_advection_profile"].append(advection)
+    profiles_dictionary["magnetic_energy_winding_profile"].append(winding)
+    profiles_dictionary["magnetic_energy_stretching_poloidal_profile"].append(
+        stretching_pol
+    )
+    profiles_dictionary["magnetic_energy_stretching_toroidal_profile"].append(
+        stretching_phi
     )
