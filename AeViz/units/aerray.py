@@ -125,7 +125,8 @@ class aerray(np.ndarray):
                 )
 
         elif isinstance(other, (int, float, np.ndarray)) and (
-            self.unit == u.dimensionless_unscaled or other == 0
+            self.unit == u.dimensionless_unscaled
+            or (np.isscalar(other) and other == 0)
         ):
             return aerray(self.value + other, unit=self.unit)
         elif type(other).__name__ == "aeseries":
@@ -206,7 +207,8 @@ class aerray(np.ndarray):
                 )
 
         elif isinstance(other, (int, float, np.ndarray)) and (
-            self.unit == u.dimensionless_unscaled or other == 0
+            self.unit == u.dimensionless_unscaled
+            or (np.isscalar(other) and other == 0)
         ):
             return aerray(self.value - other, unit=self.unit, name=self.name)
         elif type(other).__name__ == "aeseries":
@@ -222,7 +224,8 @@ class aerray(np.ndarray):
         Handle `other - self` correctly.
         """
         if isinstance(other, (int, float, np.ndarray)) and (
-            self.unit == u.dimensionless_unscaled or other == 0
+            self.unit == u.dimensionless_unscaled
+            or (np.isscalar(other) and other == 0)
         ):
             return aerray(other - self.value, unit=self.unit)
         return NotImplemented

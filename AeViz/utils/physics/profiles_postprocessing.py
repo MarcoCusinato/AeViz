@@ -427,7 +427,7 @@ def __compute_2D_profiles(
             cmap="magma",
         )
         ebt.set(
-            label=r"$E_{\mathrm{mag},\tehta}$",
+            label=r"$E_{\mathrm{mag},\theta}$",
             name="theta_magnetic_energy",
             limits=[1e20, 1e28],
             log=True,
@@ -462,8 +462,12 @@ def __compute_3D_profiles(
 ) -> None:
     ephi = np.cross(n[:, None, None, :], eR, axis=0)
     ephi = np.cross(n[:, None, None, :], eR, axis=0)
-    e_tor = simulation.grid.cartesian_to_spherical(ephi[0], ephi[1], ephi[2])
-    e_cyl = simulation.grid.cartesian_to_spherical(eR[0], eR[1], eR[2])
+    e_tor = np.array(
+        simulation.grid.cartesian_to_spherical(ephi[0], ephi[1], ephi[2])
+    )
+    e_cyl = np.array(
+        simulation.grid.cartesian_to_spherical(eR[0], eR[1], eR[2])
+    )
     dV = simulation.cell.dVolume_integration(simulation.ghost)
     r = simulation.grid.radius
     th = simulation.grid.theta
@@ -515,7 +519,7 @@ def __compute_3D_profiles(
         d_r, d_th, d_ph = (
             IDL_derivative(r, vv),
             IDL_derivative(th, vv, "theta"),
-            IDL_derivative(vv, ph, "phi"),
+            IDL_derivative(ph, vv, "phi"),
         )
         GG.append([d_r, d_th / RR, d_ph / (RR * st)])
     GG[0][1] -= vt / RR
@@ -564,7 +568,7 @@ def __compute_3D_profiles(
         cmap="coolwarm",
         log=bp.log,
     )
-    bpol_vec = (np.array(b) - btor * e_tor) * br.unit
+    bpol_vec = (np.array(b) - btor.value * e_tor) * br.unit
     bpol = np.sqrt(np.sum(bpol_vec**2, axis=0))
     bpol.set(
         name="B_pol",
@@ -598,18 +602,22 @@ def __compute_3D_profiles(
     ## magnetic energies
     EE = -0.5 * (br**2 + bt**2 + bp**2)
     compression = EE * (GG[0][0] + GG[1][1] + GG[2][2]) / c.mu0
-    advection = -(
+    advection = (
         IDL_derivative(r, RR**2 * EE * vr) / RR**2
         + IDL_derivative(th, st * EE * vt, "theta") / (RR * st)
         + IDL_derivative(ph, EE * vp, "phi") / (RR * st)
     )
-    winding = btor * (dot(e_tor, project_along(bpol_vec, GG)) - omg * bcyl)
+    winding = (
+        btor * (dot(e_tor, project_along(bpol_vec, GG)) - omg * bcyl) / c.mu0
+    )
     stretching = dot(b, project_along(b, GG)) / c.mu0
-    stretching_phi = btor**2 * dot(e_tor, project_along(e_tor))
+    stretching_phi = btor**2 * dot(e_tor, project_along(e_tor, GG)) / c.mu0
     stretching_pol = stretching - winding - stretching_phi
+    stretching_phi = winding + stretching_phi
 
     compression = np.nansum(compression * dV, axis=(0, 1))[..., None]
     advection = np.nansum(advection * dV, axis=(0, 1))[..., None]
+    winding = np.nansum(winding * dV, axis=(0, 1))[..., None]
     stretching = np.nansum(stretching * dV, axis=(0, 1))[..., None]
     stretching_phi = np.nansum(stretching_phi * dV, axis=(0, 1))[..., None]
     stretching_pol = np.nansum(stretching_pol * dV, axis=(0, 1))[..., None]
@@ -618,49 +626,49 @@ def __compute_3D_profiles(
 
     compression.set(
         label=r"$E_{\rm comp}$",
-        name="radial_magnetic_energy",
+        name="compression_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
     )
     advection.set(
         label=r"$E_{\rm adv}$",
-        name="radial_magnetic_energy",
+        name="advection_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
     )
     stretching.set(
         label=r"$E_{\rm stretch}$",
-        name="radial_magnetic_energy",
+        name="stretching_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
     )
     stretching_phi.set(
         label=r"$E_{\rm stretch, tor}$",
-        name="radial_magnetic_energy",
+        name="toroidal_stretching_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
     )
     stretching_pol.set(
         label=r"$E_{\rm stretch, pol}$",
-        name="radial_magnetic_energy",
+        name="poloidal_stretching_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
     )
     epol.set(
         label=r"$E_{\rm pol}$",
-        name="radial_magnetic_energy",
+        name="poloidal_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
     )
     etor.set(
         label=r"$E_{\rm tor}$",
-        name="radial_magnetic_energy",
+        name="toroidal_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",
