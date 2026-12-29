@@ -855,6 +855,7 @@ def __compute_3D_global_local_quantities(
     )
     R = np.linalg.norm(X_perp, axis=0) + 1e-12
     e_R = X_perp / (R)
+    R = R * simulation.grid.radius.unit
     e_rot = np.cross(n[:, None, None, None], e_R, axis=0)
     e_tor = np.array(
         simulation.grid.cartesian_to_spherical(e_rot[0], e_rot[1], e_rot[2])
@@ -862,12 +863,12 @@ def __compute_3D_global_local_quantities(
     vel_unit = vr.unit
     v = [vr, vt, vp]
     vrot = dot(v, e_tor)
-    omg = vrot / (X_perp * simulation.grid.radius.unit)
+    omg = vrot / R
     vturb = (
-        np.nansum((np.array(v) - vrot.value * e_rot) ** 2, axis=0)
+        np.nansum((np.array(v) - vrot.value * e_tor) ** 2, axis=0)
         * vel_unit**2
     )
-    R = R * simulation.grid.radius.unit
+
     PNScore_dictionary["global"]["I"].append(
         np.nansum((dmass * R**2).to(u.g * u.cm**2)[PNScore_mask])
     )

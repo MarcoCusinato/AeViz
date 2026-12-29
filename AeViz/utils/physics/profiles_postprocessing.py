@@ -405,50 +405,7 @@ def __compute_2D_profiles(
             bp**2 * dV / (2 * c.mu0), axis=tuple(range(simulation.dim - 1))
         )
         btot = simulation.magnetic_fields(file_name, comp="tot")
-        btot = simulation.grid.omega_average(btot)
-        br = simulation.grid.omega_average(br)
-        bt = simulation.grid.omega_average(bt)
-        bp = simulation.grid.omega_average(bp)
-        profiles_dictionary["magnetic_field_radial_profile"].append(
-            br[..., None]
-        )
-        profiles_dictionary["magnetic_field_theta_profile"].append(
-            bt[..., None]
-        )
-        profiles_dictionary["magnetic_field_phi_profile"].append(bp[..., None])
-        profiles_dictionary["magnetic_field_total_profile"].append(
-            btot[..., None]
-        )
-        ebr.set(
-            label=r"$E_{\mathrm{mag},r}$",
-            name="radial_magnetic_energy",
-            limits=[1e20, 1e28],
-            log=True,
-            cmap="magma",
-        )
-        ebt.set(
-            label=r"$E_{\mathrm{mag},\theta}$",
-            name="theta_magnetic_energy",
-            limits=[1e20, 1e28],
-            log=True,
-            cmap="magma",
-        )
-        ebp.set(
-            label=r"$E_{\mathrm{mag},\phi}$",
-            name="phi_magnetic_energy",
-            limits=[1e20, 1e28],
-            log=True,
-            cmap="magma",
-        )
-        profiles_dictionary["magnetic_energy_radial_profile"].append(
-            ebr[..., None]
-        )
-        profiles_dictionary["magnetic_energy_theta_profile"].append(
-            ebt[..., None]
-        )
-        profiles_dictionary["magnetic_energy_phi_profile"].append(
-            ebp[..., None]
-        )
+
         if simulation.dim == 2:
             r = simulation.grid.radius
             th = simulation.grid.theta
@@ -566,6 +523,51 @@ def __compute_2D_profiles(
             profiles_dictionary[
                 "magnetic_energy_stretching_toroidal_profile"
             ].append(stretching_phi)
+
+        btot = simulation.grid.omega_average(btot)
+        br = simulation.grid.omega_average(br)
+        bt = simulation.grid.omega_average(bt)
+        bp = simulation.grid.omega_average(bp)
+        profiles_dictionary["magnetic_field_radial_profile"].append(
+            br[..., None]
+        )
+        profiles_dictionary["magnetic_field_theta_profile"].append(
+            bt[..., None]
+        )
+        profiles_dictionary["magnetic_field_phi_profile"].append(bp[..., None])
+        profiles_dictionary["magnetic_field_total_profile"].append(
+            btot[..., None]
+        )
+        ebr.set(
+            label=r"$E_{\mathrm{mag},r}$",
+            name="radial_magnetic_energy",
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        ebt.set(
+            label=r"$E_{\mathrm{mag},\theta}$",
+            name="theta_magnetic_energy",
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        ebp.set(
+            label=r"$E_{\mathrm{mag},\phi}$",
+            name="phi_magnetic_energy",
+            limits=[1e20, 1e28],
+            log=True,
+            cmap="magma",
+        )
+        profiles_dictionary["magnetic_energy_radial_profile"].append(
+            ebr[..., None]
+        )
+        profiles_dictionary["magnetic_energy_theta_profile"].append(
+            ebt[..., None]
+        )
+        profiles_dictionary["magnetic_energy_phi_profile"].append(
+            ebp[..., None]
+        )
 
 
 def __compute_3D_profiles(

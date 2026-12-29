@@ -1227,6 +1227,7 @@ def __compute_3D_global_local_quantities(
     )
     R = np.linalg.norm(X_perp, axis=0) + 1e-12
     e_R = X_perp / (R)
+    R = R * simulation.grid.radius.unit
     e_rot = np.cross(n[:, None, None, None], e_R, axis=0)
     e_tor = np.array(
         simulation.grid.cartesian_to_spherical(e_rot[0], e_rot[1], e_rot[2])
@@ -1235,7 +1236,7 @@ def __compute_3D_global_local_quantities(
     v = [vr, vt, vp]
     varr = np.array(v)
     vrot = dot(v, e_tor)
-    vturb = np.nansum((varr - vrot.value * e_rot) ** 2, axis=0) * vel_unit**2
+    vturb = np.nansum((varr - vrot.value * e_tor) ** 2, axis=0) * vel_unit**2
 
     X_perp = (
         X
@@ -1244,6 +1245,7 @@ def __compute_3D_global_local_quantities(
     )
     R_unb = np.linalg.norm(X_perp, axis=0) + 1e-12
     e_R = X_perp / (R_unb)
+    R_unb = R_unb * simulation.grid.radius.unit
     e_rot_unb = np.cross(n_unb[:, None, None, None], e_R, axis=0)
     e_tor_unb = np.array(
         simulation.grid.cartesian_to_spherical(
@@ -1252,14 +1254,9 @@ def __compute_3D_global_local_quantities(
     )
     vrot_unb = dot(v, e_tor_unb)
     vturb_unb = (
-        np.nansum((varr - vrot.value * e_rot_unb) ** 2, axis=0) * vel_unit**2
+        np.nansum((varr - vrot.value * e_tor_unb) ** 2, axis=0) * vel_unit**2
     )
-    R = R if isinstance(R, aerray) else R * simulation.grid.radius.unit
-    R_unb = (
-        R_unb
-        if isinstance(R_unb, aerray)
-        else R_unb * simulation.grid.radius.unit
-    )
+
     shock_dictionary["global"]["I"].append(
         np.nansum((dmass.to(u.g) * R**2)[shock_mask])
     )
