@@ -70,6 +70,16 @@ def declare_profiles_dictionary(dim: int, magdim: int) -> dict:
             profiles_dictionary["magnetic_energy_radial_profile"] = []
             profiles_dictionary["magnetic_energy_theta_profile"] = []
             profiles_dictionary["magnetic_energy_phi_profile"] = []
+            profiles_dictionary["magnetic_energy_compression_profile"] = []
+            profiles_dictionary["magnetic_energy_stretching_profile"] = []
+            profiles_dictionary[
+                "magnetic_energy_stretching_poloidal_profile"
+            ] = []
+            profiles_dictionary[
+                "magnetic_energy_stretching_toroidal_profile"
+            ] = []
+            profiles_dictionary["magnetic_energy_advection_profile"] = []
+            profiles_dictionary["magnetic_energy_winding_profile"] = []
 
     if dim > 2:
         profiles_dictionary["rotational_velocity_profile"] = []
@@ -83,16 +93,6 @@ def declare_profiles_dictionary(dim: int, magdim: int) -> dict:
             profiles_dictionary["magnetic_field_toroidal_profile"] = []
             profiles_dictionary["magnetic_energy_poloidal_profile"] = []
             profiles_dictionary["magnetic_energy_toroidal_profile"] = []
-            profiles_dictionary["magnetic_energy_compression_profile"] = []
-            profiles_dictionary["magnetic_energy_stretching_profile"] = []
-            profiles_dictionary[
-                "magnetic_energy_stretching_poloidal_profile"
-            ] = []
-            profiles_dictionary[
-                "magnetic_energy_stretching_toroidal_profile"
-            ] = []
-            profiles_dictionary["magnetic_energy_advection_profile"] = []
-            profiles_dictionary["magnetic_energy_winding_profile"] = []
 
     return profiles_dictionary
 
@@ -449,6 +449,123 @@ def __compute_2D_profiles(
         profiles_dictionary["magnetic_energy_phi_profile"].append(
             ebp[..., None]
         )
+        if simulation.dim == 2:
+            r = simulation.grid.radius
+            th = simulation.grid.theta
+            GG = []
+            RR = r[None, :]
+            v = [vr, vt, vp]
+            b = [br, bt, bp]
+            st = np.sin(th)[:, None]
+            ct = np.cos(th)[:, None]
+            cot = ct / st
+            for vv in v:
+                d_r, d_th = (
+                    IDL_derivative(r, vv),
+                    IDL_derivative(th, vv, "theta"),
+                )
+                d_ph = np.zeros(d_r.shape) * d_r.unit
+                GG.append([d_r, d_th / RR, d_ph])
+            GG[0][1] -= vt / RR
+            GG[0][2] -= vp / RR
+            GG[1][1] += vr / RR
+            GG[1][2] -= cot * vp / RR
+            GG[2][2] += (vr + cot * vt) / RR
+            zero = np.zeros(vr.shape)
+            one = np.ones(vr.shape)
+            e_tor = np.array([zero, zero, one])
+            e_cyl = np.array([st * one, np.cos(th)[:, None] * one, zero])
+
+            btor = bp
+            bcyl = dot(b, e_cyl)
+            bpol_vec = (np.array(b) - btor.value * e_tor) * br.unit
+            omg = vp / (RR * st)
+
+            EE = -0.5 * (br**2 + bt**2 + bp**2)
+            compression = EE * (GG[0][0] + GG[1][1] + GG[2][2]) / c.mu0
+            advection = (
+                IDL_derivative(r, RR**2 * EE * vr) / RR**2
+                + IDL_derivative(th, st * EE * vt, "theta") / (RR * st)
+            ) / c.mu0
+            winding = (
+                btor
+                * (dot(e_tor, project_along(bpol_vec, GG)) - omg * bcyl)
+                / c.mu0
+            )
+            stretching = dot(b, project_along(b, GG)) / c.mu0
+            stretching_phi = (
+                btor**2 * dot(e_tor, project_along(e_tor, GG)) / c.mu0
+            )
+            stretching_pol = stretching - winding - stretching_phi
+            stretching_phi = winding + stretching_phi
+
+            compression = np.nansum(compression * dV, axis=0)
+            advection = np.nansum(advection * dV, axis=0)
+            winding = np.nansum(winding * dV, axis=0)
+            stretching = np.nansum(stretching * dV, axis=0)
+            stretching_phi = np.nansum(stretching_phi * dV, axis=0)
+            stretching_pol = np.nansum(stretching_pol * dV, axis=0)
+
+            compression.set(
+                label=r"$E_{\rm comp}$",
+                name="compression_magnetic_energy",
+                limits=[1e20, 1e28],
+                log=True,
+                cmap="magma",
+            )
+            advection.set(
+                label=r"$E_{\rm adv}$",
+                name="advection_magnetic_energy",
+                limits=[1e20, 1e28],
+                log=True,
+                cmap="magma",
+            )
+            stretching.set(
+                label=r"$E_{\rm stretch}$",
+                name="stretching_magnetic_energy",
+                limits=[1e20, 1e28],
+                log=True,
+                cmap="magma",
+            )
+            stretching_phi.set(
+                label=r"$E_{\rm stretch, tor}$",
+                name="toroidal_stretching_magnetic_energy",
+                limits=[1e20, 1e28],
+                log=True,
+                cmap="magma",
+            )
+            stretching_pol.set(
+                label=r"$E_{\rm stretch, pol}$",
+                name="poloidal_stretching_magnetic_energy",
+                limits=[1e20, 1e28],
+                log=True,
+                cmap="magma",
+            )
+            winding.set(
+                label=r"$E_{\rm wind}$",
+                name="winding_magnetic_energy",
+                limits=[1e20, 1e28],
+                log=True,
+                cmap="magma",
+            )
+            profiles_dictionary["magnetic_energy_compression_profile"].append(
+                compression
+            )
+            profiles_dictionary["magnetic_energy_stretching_profile"].append(
+                stretching
+            )
+            profiles_dictionary["magnetic_energy_advection_profile"].append(
+                advection
+            )
+            profiles_dictionary["magnetic_energy_winding_profile"].append(
+                winding
+            )
+            profiles_dictionary[
+                "magnetic_energy_stretching_poloidal_profile"
+            ].append(stretching_pol)
+            profiles_dictionary[
+                "magnetic_energy_stretching_toroidal_profile"
+            ].append(stretching_phi)
 
 
 def __compute_3D_profiles(
@@ -605,7 +722,7 @@ def __compute_3D_profiles(
         IDL_derivative(r, RR**2 * EE * vr) / RR**2
         + IDL_derivative(th, st * EE * vt, "theta") / (RR * st)
         + IDL_derivative(ph, EE * vp, "phi") / (RR * st)
-    )
+    ) / c.mu0
     winding = (
         btor * (dot(e_tor, project_along(bpol_vec, GG)) - omg * bcyl) / c.mu0
     )
@@ -654,6 +771,13 @@ def __compute_3D_profiles(
     stretching_pol.set(
         label=r"$E_{\rm stretch, pol}$",
         name="poloidal_stretching_magnetic_energy",
+        limits=[1e20, 1e28],
+        log=True,
+        cmap="magma",
+    )
+    winding.set(
+        label=r"$E_{\rm wind}$",
+        name="winding_magnetic_energy",
         limits=[1e20, 1e28],
         log=True,
         cmap="magma",

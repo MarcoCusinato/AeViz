@@ -105,7 +105,6 @@ def supernova_step(context: dict, file_name: str) -> tuple[aerray, dict]:
     ## Compute angular momentum
     if simulation.dim == 1:
         jx, jy, jz = None, None, None
-        jtot = None
         shell_jx, shell_jy, shell_jz = None, None, None
         shell_jtot = None
     else:
@@ -151,7 +150,9 @@ def supernova_step(context: dict, file_name: str) -> tuple[aerray, dict]:
         )
         X_perp = np.linalg.norm(X_perp_vec, axis=0) + 1e-12
         eR = X_perp_vec / X_perp[None, ...]
-        X_perp2 = np.where((n[2] >= 0.995)[None, None, :], rperp2, X_perp**2)
+        X_perp2 = np.where(
+            (n[2] >= 0.999999)[None, None, :], rperp2, X_perp**2
+        )
         Inertia = dmass * X_perp2
     compute_profiles_postprocessing(
         supernova_dicts["profiles"],
