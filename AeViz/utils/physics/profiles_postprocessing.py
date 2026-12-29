@@ -461,7 +461,6 @@ def __compute_3D_profiles(
     grid_unit: u,
 ) -> None:
     ephi = np.cross(n[:, None, None, :], eR, axis=0)
-    ephi = np.cross(n[:, None, None, :], eR, axis=0)
     e_tor = np.array(
         simulation.grid.cartesian_to_spherical(ephi[0], ephi[1], ephi[2])
     )

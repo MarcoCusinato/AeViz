@@ -5,6 +5,7 @@ import numpy as np
 from AeViz.simulation import Simulation
 from AeViz.units import aerray, u
 from AeViz.units.constants import constants as c
+from AeViz.utils.math_utils import dot
 from AeViz.utils.physics.radii_utils import shock_radius
 
 
@@ -1220,57 +1221,39 @@ def __compute_3D_global_local_quantities(
         np.nansum(z[unbound_mask] * dmass[unbound_mask])
         / shock_dictionary["global"]["mass_unb"][-1]
     )
-    if n[2] >= 0.995:
-        vrot = vp
-        vturb = vt**2 + vr**2
-        mask = shock_mask
-        R = (
-            simulation.cell.radius(simulation.ghost)[None, None, :]
-            * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
-        )
-    else:
-        X_perp = (
-            X
-            - np.tensordot(n, X, axes=(0, 0))[None, ...]
-            * n[:, None, None, None]
-        )
-        R = np.linalg.norm(X_perp, axis=0) + 1e-12
-        mask = (R > simulation.grid.radius[0].value) & (shock_mask)
-        e_R = X_perp / (R)
-        e_rot = np.cross(n[:, None, None, None], e_R, axis=0)
-        vel_unit = vr.unit
-        vx, vy, vz = simulation.grid.spherical_to_cartesian(vr, vt, vp)
-        v = np.array([vx.value, vy.value, vz.value])
-        vrot = np.nansum(v * e_rot, axis=0)
-        vturb = np.nansum((v - vrot * e_rot) ** 2, axis=0) * vel_unit**2
-        vrot = vrot * vel_unit
 
-    if n_unb[2] >= 0.995:
-        vrot_unb = vp
-        vturb_unb = vt**2 + vr**2
-        unb_mask = unbound_mask
-        R_unb = (
-            simulation.cell.radius(simulation.ghost)[None, None, :]
-            * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
+    X_perp = (
+        X - np.tensordot(n, X, axes=(0, 0))[None, ...] * n[:, None, None, None]
+    )
+    R = np.linalg.norm(X_perp, axis=0) + 1e-12
+    e_R = X_perp / (R)
+    e_rot = np.cross(n[:, None, None, None], e_R, axis=0)
+    e_tor = np.array(
+        simulation.grid.cartesian_to_spherical(e_rot[0], e_rot[1], e_rot[2])
+    )
+    vel_unit = vr.unit
+    v = [vr, vt, vp]
+    varr = np.array(v)
+    vrot = dot(v, e_tor)
+    vturb = np.nansum((varr - vrot.value * e_rot) ** 2, axis=0) * vel_unit**2
+
+    X_perp = (
+        X
+        - np.tensordot(n_unb, X, axes=(0, 0))[None, ...]
+        * n_unb[:, None, None, None]
+    )
+    R_unb = np.linalg.norm(X_perp, axis=0) + 1e-12
+    e_R = X_perp / (R_unb)
+    e_rot_unb = np.cross(n_unb[:, None, None, None], e_R, axis=0)
+    e_tor_unb = np.array(
+        simulation.grid.cartesian_to_spherical(
+            e_rot_unb[0], e_rot_unb[1], e_rot_unb[2]
         )
-    else:
-        X_perp = (
-            X
-            - np.tensordot(n, X, axes=(0, 0))[None, ...]
-            * n[:, None, None, None]
-        )
-        R_unb = np.linalg.norm(X_perp, axis=0) + 1e-12
-        unb_mask = (R > simulation.grid.radius[0].value) & (unbound_mask)
-        e_R = X_perp / (R_unb)
-        e_rot_unb = np.cross(n[:, None, None, None], e_R, axis=0)
-        vel_unit = vr.unit
-        vx, vy, vz = simulation.grid.spherical_to_cartesian(vr, vt, vp)
-        v = np.array([vx.value, vy.value, vz.value])
-        vrot_unb = np.nansum(v * e_rot_unb, axis=0)
-        vturb_unb = (
-            np.nansum((v - vrot_unb * e_rot_unb) ** 2, axis=0) * vel_unit**2
-        )
-        vrot_unb = vrot_unb * vel_unit
+    )
+    vrot_unb = dot(v, e_tor_unb)
+    vturb_unb = (
+        np.nansum((varr - vrot.value * e_rot_unb) ** 2, axis=0) * vel_unit**2
+    )
     R = R if isinstance(R, aerray) else R * simulation.grid.radius.unit
     R_unb = (
         R_unb
@@ -1281,53 +1264,42 @@ def __compute_3D_global_local_quantities(
         np.nansum((dmass.to(u.g) * R**2)[shock_mask])
     )
     shock_dictionary["global"]["erot"].append(
-        np.nansum(0.5 * (vrot**2 * dmass)[mask]).to(u.erg)
+        np.nansum(0.5 * (vrot**2 * dmass)[unbound_mask]).to(u.erg)
     )
     shock_dictionary["global"]["eres"].append(
-        np.nansum(0.5 * (vturb * dmass)[mask]).to(u.erg)
+        np.nansum(0.5 * (vturb * dmass)[unbound_mask]).to(u.erg)
     )
     shock_dictionary["global"]["I_unb"].append(
         np.nansum((dmass.to(u.g) * R_unb**2)[unbound_mask])
     )
     shock_dictionary["global"]["erot_unb"].append(
-        np.nansum(0.5 * (vrot_unb**2 * dmass)[unb_mask]).to(u.erg)
+        np.nansum(0.5 * (vrot_unb**2 * dmass)[unbound_mask]).to(u.erg)
     )
     shock_dictionary["global"]["eres_unb"].append(
-        np.nansum(0.5 * (vturb_unb * dmass)[unb_mask]).to(u.erg)
+        np.nansum(0.5 * (vturb_unb * dmass)[unbound_mask]).to(u.erg)
     )
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name)
-        if n[2] >= 0.995:
-            bpol = np.sqrt(br**2 + bt**2)
-            btor = bp
-        else:
-            bunit = br.unit
-            bx, by, bz = simulation.grid.spherical_to_cartesian(br, bt, bp)
-            b = np.array([bx.value, by.value, bz.value])
-            btor = np.nansum(b * e_rot, axis=0)
-            bpol = np.sqrt(np.nansum((b - btor * e_rot) ** 2, axis=0)) * bunit
-            btor = btor * bunit
+
+        bunit = br.unit
+        b = [br, bt, bp]
+        barr = np.array(b)
+        btor = dot(b, e_tor)
+        bpol = (barr - btor.value * e_tor) * bunit
+        bpol = np.sqrt(np.sum(bpol**2, axis=0))
         shock_dictionary["global"]["ebpol"].append(
-            np.nansum(0.5 * (bpol**2 * dV)[mask]) / c.mu0
+            np.nansum(0.5 * (bpol**2 * dV)[unbound_mask]) / c.mu0
         )
         shock_dictionary["global"]["ebtor"].append(
-            np.nansum(0.5 * (btor**2 * dV)[mask]) / c.mu0
+            np.nansum(0.5 * (btor**2 * dV)[unbound_mask]) / c.mu0
         )
-        if n_unb[2] >= 0.995:
-            bpol = np.sqrt(br**2 + bt**2)
-            btor = bp
-        else:
-            bunit = br.unit
-            bx, by, bz = simulation.grid.spherical_to_cartesian(br, bt, bp)
-            b = np.array([bx.value, by.value, bz.value])
-            btor = np.nansum(b * e_rot_unb, axis=0)
-            bpol = (
-                np.sqrt(np.nansum((b - btor * e_rot_unb) ** 2, axis=0)) * bunit
-            )
-            btor = btor * bunit
+
+        btor = dot(b, e_rot_unb)
+        bpol = (barr - btor.value * e_tor_unb) * bunit
+        bpol = np.sqrt(np.sum(bpol**2, axis=0))
         shock_dictionary["global"]["ebpol_unb"].append(
-            np.nansum(0.5 * (bpol**2 * dV)[unb_mask]) / c.mu0
+            np.nansum(0.5 * (bpol**2 * dV)[unbound_mask]) / c.mu0
         )
         shock_dictionary["global"]["ebtor_unb"].append(
-            np.nansum(0.5 * (btor**2 * dV)[unb_mask]) / c.mu0
+            np.nansum(0.5 * (btor**2 * dV)[unbound_mask]) / c.mu0
         )

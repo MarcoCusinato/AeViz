@@ -5,6 +5,7 @@ import numpy as np
 from AeViz.simulation import Simulation
 from AeViz.units import aerray, u
 from AeViz.units.constants import constants as c
+from AeViz.utils.math_utils import dot
 from AeViz.utils.physics.radii_utils import PNS_core_radius
 
 
@@ -848,41 +849,33 @@ def __compute_3D_global_local_quantities(
         np.nansum(z[PNScore_mask] * dmass[PNScore_mask])
         / PNScore_dictionary["global"]["mass"][-1]
     )
-    if n[2] >= 0.995:
-        vrot = vp
-        vturb = vt**2 + vr**2
-        omg = simulation.omega(file_name)
-        mask = PNScore_mask
-        R = (
-            simulation.cell.radius(simulation.ghost)[None, None, :]
-            * np.sin(simulation.cell.theta(simulation.ghost))[None, :, None]
-        )
-    else:
-        X_perp = (
-            X
-            - np.tensordot(n, X, axes=(0, 0))[None, ...]
-            * n[:, None, None, None]
-        )
-        R = np.linalg.norm(X_perp, axis=0) + 1e-12
-        mask = (R > simulation.grid.radius[0].value) & (PNScore_mask)
-        e_R = X_perp / (R)
-        e_rot = np.cross(n[:, None, None, None], e_R, axis=0)
-        vel_unit = vr.unit
-        vx, vy, vz = simulation.grid.spherical_to_cartesian(vr, vt, vp)
-        v = np.array([vx.value, vy.value, vz.value])
-        vrot = np.nansum(v * e_rot, axis=0)
-        omg = (vrot / R) * vel_unit / simulation.grid.radius.unit
-        vturb = np.nansum((v - vrot * e_rot) ** 2, axis=0) * vel_unit**2
-        vrot = vrot * vel_unit
-        R = R * simulation.grid.radius.unit
+
+    X_perp = (
+        X - np.tensordot(n, X, axes=(0, 0))[None, ...] * n[:, None, None, None]
+    )
+    R = np.linalg.norm(X_perp, axis=0) + 1e-12
+    e_R = X_perp / (R)
+    e_rot = np.cross(n[:, None, None, None], e_R, axis=0)
+    e_tor = np.array(
+        simulation.grid.cartesian_to_spherical(e_rot[0], e_rot[1], e_rot[2])
+    )
+    vel_unit = vr.unit
+    v = [vr, vt, vp]
+    vrot = dot(v, e_tor)
+    omg = vrot / (X_perp * simulation.grid.radius.unit)
+    vturb = (
+        np.nansum((np.array(v) - vrot.value * e_rot) ** 2, axis=0)
+        * vel_unit**2
+    )
+    R = R * simulation.grid.radius.unit
     PNScore_dictionary["global"]["I"].append(
         np.nansum((dmass * R**2).to(u.g * u.cm**2)[PNScore_mask])
     )
     PNScore_dictionary["global"]["erot"].append(
-        np.nansum(0.5 * (vrot**2 * dmass)[mask])
+        np.nansum(0.5 * (vrot**2 * dmass)[PNScore_mask])
     )
     PNScore_dictionary["global"]["eres"].append(
-        np.nansum(0.5 * (vturb * dmass)[mask])
+        np.nansum(0.5 * (vturb * dmass)[PNScore_mask])
     )
     PNScore_dictionary["local"]["vrot"].append(
         vrot[iphi, itheta, indx_pns][..., None]
@@ -892,21 +885,15 @@ def __compute_3D_global_local_quantities(
     )
     if simulation.evolved_qts["magdim"] > 0:
         br, bt, bp = simulation.magnetic_fields(file_name)
-        if n[2] >= 0.995:
-            bpol = np.sqrt(br**2 + bt**2)
-            btor = bp
-        else:
-            bunit = br.unit
-            bx, by, bz = simulation.grid.spherical_to_cartesian(br, bt, bp)
-            b = np.array([bx.value, by.value, bz.value])
-            btor = np.nansum(b * e_rot, axis=0)
-            bpol = np.sqrt(np.nansum((b - btor * e_rot) ** 2, axis=0)) * bunit
-            btor = btor * bunit
+        b = [br, bt, bp]
+        btor = dot(b, e_tor)
+        bpol = (np.array(b) - btor.value * e_tor) * br.unit
+        bpol = np.sqrt(np.sum(bpol**2, axis=0))
         PNScore_dictionary["global"]["ebpol"].append(
-            np.nansum(0.5 * (bpol**2 * dV)[mask]) / c.mu0
+            np.nansum(0.5 * (bpol**2 * dV)[PNScore_mask]) / c.mu0
         )
         PNScore_dictionary["global"]["ebtor"].append(
-            np.nansum(0.5 * (btor**2 * dV)[mask]) / c.mu0
+            np.nansum(0.5 * (btor**2 * dV)[PNScore_mask]) / c.mu0
         )
         PNScore_dictionary["local"]["bpol"].append(
             bpol[iphi, itheta, indx_pns][..., None]
