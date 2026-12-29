@@ -367,7 +367,7 @@ class HydroMethods(SimulationCore):
                     * self.cell.radius(self.ghost)[None, None, :]
                 )
             else:
-                axis = return_axis(self, axis)
+                axis = return_axis(self, axis, file_name)
                 X = self.grid.cartesian_grid()
                 X_perp = (
                     X

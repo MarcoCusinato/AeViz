@@ -445,7 +445,9 @@ def inplace_smooth(quantity: aerray, dim: int) -> aerray:
     return qt_out
 
 
-def return_axis(simulation: Simulation, axis: str | tuple) -> np.ndarray:
+def return_axis(
+    simulation: Simulation, axis: str | tuple, file_name: str
+) -> np.ndarray:
     """
     Takes in input a tuple or a string and returns a 3-tuple as an axis
 
@@ -464,8 +466,20 @@ def return_axis(simulation: Simulation, axis: str | tuple) -> np.ndarray:
     if isinstance(axis, str):
         axis = axis.lower().replace("pns", "PNS")
         func = getattr(simulation, axis).angular_momentum
-        at = func(comp="tot").value
-        axis = [func(comp=comp).value / at for comp in ("x", "y", "z")]
+        at = func(comp="tot")
+        it = np.argmax(at.time >= simulation.time(file_name))
+        if at.data.ndim == 2:
+            at = at.data.value[:, it]
+            prof = True
+        else:
+            at = at.data.value[it]
+            prof = False
+        axis = [
+            func(comp=comp).data.value[:, it] / at
+            if prof
+            else func(comp=comp).data.value[it] / at
+            for comp in ("x", "y", "z")
+        ]
         axis = tuple(axis)
     if isinstance(axis, tuple):
         axis = np.array(axis)

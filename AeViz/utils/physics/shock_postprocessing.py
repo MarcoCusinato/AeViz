@@ -1291,7 +1291,7 @@ def __compute_3D_global_local_quantities(
             np.nansum(0.5 * (btor**2 * dV)[unbound_mask]) / c.mu0
         )
 
-        btor = dot(b, e_rot_unb)
+        btor = dot(b, e_tor_unb)
         bpol = (barr - btor.value * e_tor_unb) * bunit
         bpol = np.sqrt(np.sum(bpol**2, axis=0))
         shock_dictionary["global"]["ebpol_unb"].append(

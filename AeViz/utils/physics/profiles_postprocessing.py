@@ -456,12 +456,12 @@ def __compute_2D_profiles(
             stretching_pol = stretching - winding - stretching_phi
             stretching_phi = winding + stretching_phi
 
-            compression = np.nansum(compression * dV, axis=0)
-            advection = np.nansum(advection * dV, axis=0)
-            winding = np.nansum(winding * dV, axis=0)
-            stretching = np.nansum(stretching * dV, axis=0)
-            stretching_phi = np.nansum(stretching_phi * dV, axis=0)
-            stretching_pol = np.nansum(stretching_pol * dV, axis=0)
+            compression = np.nansum(compression * dV, axis=0)[..., None]
+            advection = np.nansum(advection * dV, axis=0)[..., None]
+            winding = np.nansum(winding * dV, axis=0)[..., None]
+            stretching = np.nansum(stretching * dV, axis=0)[..., None]
+            stretching_phi = np.nansum(stretching_phi * dV, axis=0)[..., None]
+            stretching_pol = np.nansum(stretching_pol * dV, axis=0)[..., None]
 
             compression.set(
                 label=r"$E_{\rm comp}$",
