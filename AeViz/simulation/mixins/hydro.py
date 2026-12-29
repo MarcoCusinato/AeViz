@@ -12,7 +12,7 @@ from AeViz.utils.decorators.simulation import (
     mask_points,
     smooth,
 )
-from AeViz.utils.math_utils import return_axis
+from AeViz.utils.math_utils import dot, return_axis
 
 
 class HydroMethods(SimulationCore):
@@ -280,11 +280,11 @@ class HydroMethods(SimulationCore):
             vrot = self.phi_velocity(file_name)
         else:
             axis = return_axis(self, axis)
-            vr, vt, vp = (
+            v = [
                 self.radial_velocity(file_name),
                 self.theta_velocity(file_name),
                 self.phi_velocity(file_name),
-            )
+            ]
             X = self.grid.cartesian_grid()
             X_perp = (
                 X
@@ -293,10 +293,12 @@ class HydroMethods(SimulationCore):
             )
             R = np.linalg.norm(X_perp, axis=0) + 1e-12
             e_R = X_perp / (R)
+            R = R * self.grid.radius.unit
             e_rot = np.cross(axis[:, None, None, None], e_R, axis=0)
-            vx, vy, vz = self.grid.spherical_to_cartesian(vr, vt, vp)
-            v = np.array([vx.value, vy.value, vz.value])
-            vrot = np.nansum(v * e_rot, axis=0) * vp.unit
+            e_tor = np.array(
+                self.grid.cartesian_to_spherical(e_rot[0], e_rot[1], e_rot[2])
+            )
+            vrot = dot(v, e_tor)
         vrot.set(
             label=r"$v_{\rm rot,PNS}$",
             name="rotational_velocity",
@@ -372,8 +374,10 @@ class HydroMethods(SimulationCore):
                     - np.tensordot(axis, X, axes=(0, 0))[None, ...]
                     * axis[:, None, None, None]
                 )
-                R = np.linalg.norm(X_perp, axis=0) + 1e-12
-                data = self.rotational_velocity(file_name).value / R
+                R = (
+                    np.linalg.norm(X_perp, axis=0) + 1e-12
+                ) * self.grid.radius.unit
+                data = self.rotational_velocity(file_name, axis=axis) / R
 
         return aerray(
             data.value,
