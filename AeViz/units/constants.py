@@ -46,7 +46,7 @@ class constants:
         1.67262192595e-24, u.g, name="proton_mass", label=r"$m_\mathrm{p}$"
     )
     mn = aerray(
-        1.67492750056 - 24, u.g, name="neutron_mass", label=r"$m_\mathrm{n}$"
+        1.67492750056e-24, u.g, name="neutron_mass", label=r"$m_\mathrm{n}$"
     )
     Msol = aerray(1.989e33, u.g, name="solar_mass", label=r"$M_\odot$")
     Rsol = aerray(6.955e10, u.cm, name="solar_radius", label=r"$R_\odot$")
