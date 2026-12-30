@@ -1254,17 +1254,18 @@ def __compute_3D_global_local_quantities(
     )
     vrot_unb = dot(v, e_tor_unb)
     vturb_unb = (
-        np.nansum((varr - vrot.value * e_tor_unb) ** 2, axis=0) * vel_unit**2
+        np.nansum((varr - vrot_unb.value * e_tor_unb) ** 2, axis=0)
+        * vel_unit**2
     )
 
     shock_dictionary["global"]["I"].append(
         np.nansum((dmass.to(u.g) * R**2)[shock_mask])
     )
     shock_dictionary["global"]["erot"].append(
-        np.nansum(0.5 * (vrot**2 * dmass)[unbound_mask]).to(u.erg)
+        np.nansum(0.5 * (vrot**2 * dmass)[shock_mask]).to(u.erg)
     )
     shock_dictionary["global"]["eres"].append(
-        np.nansum(0.5 * (vturb * dmass)[unbound_mask]).to(u.erg)
+        np.nansum(0.5 * (vturb * dmass)[shock_mask]).to(u.erg)
     )
     shock_dictionary["global"]["I_unb"].append(
         np.nansum((dmass.to(u.g) * R_unb**2)[unbound_mask])
@@ -1285,10 +1286,10 @@ def __compute_3D_global_local_quantities(
         bpol = (barr - btor.value * e_tor) * bunit
         bpol = np.sqrt(np.sum(bpol**2, axis=0))
         shock_dictionary["global"]["ebpol"].append(
-            np.nansum(0.5 * (bpol**2 * dV)[unbound_mask]) / c.mu0
+            np.nansum(0.5 * (bpol**2 * dV)[shock_mask]) / c.mu0
         )
         shock_dictionary["global"]["ebtor"].append(
-            np.nansum(0.5 * (btor**2 * dV)[unbound_mask]) / c.mu0
+            np.nansum(0.5 * (btor**2 * dV)[shock_mask]) / c.mu0
         )
 
         btor = dot(b, e_tor_unb)
